@@ -3,7 +3,7 @@
 Đọc file này trước, sau đó đọc `prompt-mobile.md` (đặc tả). Khi hai file mâu thuẫn, hỏi người dùng, không tự chọn.
 
 ## 1. Nguồn sự thật
-- Hợp đồng API: `../backend/README.md` (hoặc repo backend `Phuoc-Link/EventHub-Backend`) và `prompt-backend.md` mục 3, 6, 8. Quy tắc nghiệp vụ ở mục 3 là chuẩn.
+- Hợp đồng API: ưu tiên `../backend/README.md` và `prompt-backend.md` (mục 3, 6, 8) nếu có trên máy; không có thì dùng repo `Phuoc-Link/EventHub-Backend`. Không mở được thì báo người dùng đính kèm file, không đoán. Quy tắc nghiệp vụ ở mục 3 là chuẩn.
 - Phạm vi: chỉ UC01–UC17 (số hiệu theo `PHAM-VI.md`). Không thêm QR, thông báo đẩy, điểm rèn luyện, đồng bộ lịch.
 - Đây là ứng dụng quản lý và đăng ký sự kiện nói chung: giao diện không nhắc "sinh viên" hay tên trường.
 - **Không sửa mã backend.** Nếu API khác tài liệu hoặc thiếu trường, ghi vào mục "Sai lệch API" của báo cáo và hỏi người dùng. Không tự đoán, không dựng dữ liệu giả để che lỗi.

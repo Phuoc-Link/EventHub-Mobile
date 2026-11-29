@@ -3,7 +3,7 @@
 Ứng dụng di động cho đề tài niên luận "Ứng dụng quản lý và đăng ký sự kiện". Ứng dụng là công cụ chung, không gắn với một trường: không dùng chữ "sinh viên", mã số sinh viên, logo hay tên trường trong giao diện, văn bản và dữ liệu mẫu của app. Backend Laravel đã hoàn thành. Ứng dụng này chỉ là client của REST API đó. Quy tắc làm việc: `AGENTS.md`.
 
 ## 1. Phạm vi
-Làm UC01–UC17 trên Android. Dùng số hiệu UC theo [PHAM-VI.md của backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/PHAM-VI.md). Đối chiếu endpoint và cấu trúc JSON với [README backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/README.md) và [routes/api.php](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/routes/api.php). Quy tắc nghiệp vụ theo mục 3 của [prompt-backend.md](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/prompt-backend.md).
+Làm UC01–UC17 trên Android. Nguồn tài liệu: ưu tiên bản chép cục bộ trong `../backend/` nếu có; nếu không có thì dùng các liên kết dưới đây; nếu không mở được liên kết (ví dụ repo private) thì báo người dùng đính kèm file, không đoán nội dung. Dùng số hiệu UC theo [PHAM-VI.md của backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/PHAM-VI.md). Đối chiếu endpoint và cấu trúc JSON với [README backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/README.md) và [routes/api.php](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/routes/api.php). Quy tắc nghiệp vụ theo mục 3 của [prompt-backend.md](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/prompt-backend.md).
 
 Phạm vi chức năng gồm các nhóm sau.
 - Tài khoản: đăng ký, đăng nhập, đăng xuất, xem và sửa hồ sơ (kèm ảnh đại diện).
@@ -14,10 +14,10 @@ Ngoài phạm vi: chế độ ngoại tuyến, thông báo đẩy, QR, thêm và
 
 ## 2. Công nghệ
 - Flutter stable đang cài trên máy, Dart null-safety. Chỉ Android.
-- `flutter_riverpod` (không dùng sinh mã), `go_router`, `dio`, `flutter_secure_storage`, `image_picker`, `intl` (locale `vi`), `cached_network_image`. Thư viện test: `flutter_test`, `mocktail`.
+- `flutter_riverpod` (không dùng sinh mã), `go_router`, `dio`, `flutter_secure_storage`, `image_picker`, `flutter_localizations` (SDK), `intl` (locale `vi`; gọi `initializeDateFormatting('vi')` và đặt `locale` của `MaterialApp` để lịch chọn ngày và giờ hiển thị tiếng Việt), `cached_network_image`. Thư viện test: `flutter_test`, `mocktail`.
 - Model viết tay (`fromJson`), không dùng freezed/json_serializable.
 - Material 3, hỗ trợ sáng và tối. AI tự chọn màu chủ đạo và bố cục, nhất quán toàn app (một `ColorScheme.fromSeed`, một bộ khoảng cách, thẻ bo góc).
-- Tên ứng dụng "EventHub". Application id đề xuất `com.eventhub.mobile` (xác nhận với người dùng ở GĐ1).
+- Tên hiển thị "EventHub". Giữ nguyên application id hiện có của dự án là `com.example.mobile`, không đổi tên package.
 
 Cấu trúc thư mục (feature-first, hai tầng `data` và `presentation`, không có tầng `domain` vì đề tài nhỏ):
 ```
@@ -83,9 +83,9 @@ Ghi chú cấu trúc:
 - Đây là cấu trúc đề xuất. AI được thêm hoặc gộp file nhỏ khi cần, nhưng giữ đúng ranh giới tầng và ghi thay đổi lớn vào "Quyết định phát sinh".
 
 ## 3. Cấu hình môi trường
-- Đọc địa chỉ gốc từ `API_BASE_URL` qua `--dart-define`. App tự nối `/api/v1`. Bản debug mặc định dùng `http://10.0.2.2:8000`. Bản release yêu cầu khai báo URL HTTPS của backend trước khi chạy.
+- Đọc địa chỉ gốc từ `API_BASE_URL` qua `--dart-define`. App tự nối `/api/v1`. Bản debug mặc định dùng `http://10.0.2.2:8000`. Bản release không có giá trị mặc định: nếu thiếu `API_BASE_URL`, `app_config` dừng sớm với thông báo rõ ràng, không để lỗi mạng khó hiểu.
 - Emulator dùng `10.0.2.2:8000`. Điện thoại thật dùng IP LAN của máy chạy backend, ví dụ `flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000`. Backend cần chạy `php artisan serve --host=0.0.0.0` và điện thoại cùng mạng Wi‑Fi.
-- Khai báo quyền `INTERNET` trong manifest chính của Android. Chỉ bật `usesCleartextTraffic` trong manifest debug để chạy với backend local. Mặc định nghiệm thu bằng APK release kết nối backend HTTPS. Nếu buổi bảo vệ cần APK kết nối backend HTTP qua LAN, dùng APK debug riêng (`flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.1.10:8000`) và ghi cách chạy trong README.
+- Khai báo quyền `INTERNET` trong manifest chính của Android. Chỉ bật `usesCleartextTraffic` trong manifest debug để chạy với backend local. Mặc định nghiệm thu và demo bằng `flutter run` hoặc APK debug kết nối backend local qua LAN. Chỉ build và nghiệm thu APK release khi người dùng đã triển khai backend HTTPS. Để tạo APK debug kết nối backend HTTP qua LAN, dùng (`flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.1.10:8000`) và ghi cách chạy trong README.
 - `image_url` và `avatar_url` là URL tuyệt đối hoặc `null`. Cấu hình `APP_URL` của backend theo địa chỉ thiết bị truy cập được. Để hỗ trợ demo local, bản debug có thể dùng scheme, host và port từ `API_BASE_URL` khi URL ảnh trỏ tới `localhost` hoặc `127.0.0.1`, đồng thời giữ nguyên đường dẫn và query của ảnh. Ghi cách xử lý vào mục "Quyết định phát sinh".
 - Cấp quyền đọc ảnh: dùng trình chọn ảnh hệ thống của `image_picker`, không xin quyền kho lưu trữ rộng.
 
@@ -120,7 +120,7 @@ Mã 409 (hiện `message` của máy chủ, kèm hành động):
 | `EVENT_NOT_CANCELLED`, `EVENT_HAS_ACTIVE_REGISTRATIONS` | Tải lại chi tiết, cập nhật nút Xóa |
 
 - Cờ `can_register`, `can_cancel_registration`, `can_edit`, `can_cancel_event`, `can_delete` do server tính. App **chỉ dùng chúng để bật/ẩn nút**, không tự suy ra quyền từ ngày giờ. Server vẫn là nơi quyết định cuối.
-- Ngày giờ: `DD-MM-YYYY`, `HH:mm:ss`, timestamp `DD-MM-YYYY HH:mm:ss` đều theo giờ Việt Nam. Viết một hàm phân tích chặt (từ chối chuỗi sai định dạng, không để `DateTime.parse` tự sửa) và một hàm định dạng để gửi lên. Hiển thị cho người dùng: `dd/MM/yyyy`, `HH:mm`. Không đổi múi giờ theo thiết bị; xem mọi mốc là giờ Việt Nam.
+- Ngày giờ: `DD-MM-YYYY`, `HH:mm:ss`, timestamp `DD-MM-YYYY HH:mm:ss` đều theo giờ Việt Nam. Viết một hàm phân tích chặt (từ chối chuỗi sai định dạng, không để `DateTime.parse` tự sửa) và một hàm định dạng để gửi lên. Hiển thị cho người dùng: `dd/MM/yyyy`, `HH:mm`. Không đổi múi giờ theo thiết bị; xem mọi mốc là giờ Việt Nam. Khi cần "bây giờ" theo giờ Việt Nam (ví dụ kiểm tra buổi bắt đầu ở tương lai), dùng `DateTime.now().toUtc().add(const Duration(hours: 7))` rồi so sánh với ngày giờ của buổi, không dùng múi giờ máy. Bộ chọn giờ chỉ cho `HH:mm`, khi gửi lên app tự thêm `:00` để thành `HH:mm:ss`.
 
 ## 5. Mô hình dữ liệu (theo API)
 - `User`: `id, full_name, email, role, avatar_url?, address?`.
@@ -162,7 +162,7 @@ Model bỏ qua trường dư và chấp nhận `null` ở các trường hợp l
 6. **Đã đăng ký:** `GET /me/registrations`, mỗi sự kiện một thẻ, chỉ hiện các buổi người dùng còn đăng ký, kể cả khi buổi đã kết thúc hoặc sự kiện đã hủy. Trạng thái rỗng có nút "Khám phá sự kiện".
 7. **Sự kiện của tôi:** `GET /me/events`; nút nổi "Tạo sự kiện".
 8. **Tạo / sửa sự kiện:** một form dùng chung.
-   - Trường: tiêu đề (3–120), mô tả bắt buộc (tối đa 3.000 ký tự), ảnh bìa (chọn từ thư viện, xem trước, thay, xóa; JPG/PNG/WebP tối đa 5.120 KiB, kiểm tra trước khi gửi), danh sách thẻ buổi (1–30): ngày, giờ bắt đầu, giờ kết thúc, địa điểm (≤200), sức chứa (1–1000). Thêm/xóa thẻ buổi. Mỗi ngày chỉ một buổi.
+   - Trường: tiêu đề (3–120), mô tả bắt buộc (tối đa 3.000 ký tự), ảnh bìa (chọn từ thư viện, xem trước, thay, xóa; JPG/PNG/WebP tối đa 5.120 KiB, kiểm tra trước khi gửi; khi chọn ảnh dùng `image_picker` với `maxWidth: 1920` và `imageQuality: 85` để ảnh chụp từ điện thoại không vượt giới hạn), danh sách thẻ buổi (1–30): ngày, giờ bắt đầu, giờ kết thúc, địa điểm (≤200), sức chứa (1–1000). Thêm/xóa thẻ buổi. Mỗi ngày chỉ một buổi.
    - Kiểm tra phía app chỉ để gợi ý nhanh (bắt buộc, độ dài, kết thúc sau bắt đầu, ngày không trùng, bắt đầu ở tương lai theo giờ Việt Nam với buổi mới hoặc buổi còn sửa được). Quyết định cuối là của server; mọi lỗi server phải hiển thị đúng ô.
    - Sửa: nạp từ `GET /events/{id}`, gửi kèm `version`. Chỉ gửi trường thay đổi. Nếu có đổi lịch thì gửi **toàn bộ** `schedules`: buổi cũ giữ `id`, buổi mới bỏ `id`, buổi có trạng thái `dang_dien_ra` hoặc `da_ket_thuc` hiển thị **chỉ đọc** và được gửi lại nguyên giá trị các trường ghi (`id`, `date`, `start_time`, `end_time`, `location`, `capacity`), bỏ một buổi khỏi danh sách tức là yêu cầu xóa buổi (xác nhận trước; buổi còn đăng ký sẽ bị server từ chối).
    - Cách gửi: nếu không đổi ảnh dùng JSON (`POST /events` hoặc `PATCH /events/{id}`). Nếu chọn ảnh mới thì multipart: tạo bằng `POST /events`, sửa bằng `POST /events/{id}` kèm `_method=PATCH`; trường file là `image`, `schedules` là một trường văn bản chứa mảng JSON. Xóa ảnh: `remove_image:true` (JSON) hoặc `remove_image=1` (multipart). Chọn một thao tác ảnh mỗi lần gửi.
@@ -192,9 +192,9 @@ Các màn trên phải phủ đủ UC01–UC17. Ở GĐ1, lập bảng đối ch
 - **GĐ1 Nền tảng + tài khoản:** thiết lập nền tảng trên dự án Flutter hiện có, thêm theme, router, cấu hình môi trường, lớp API và xử lý lỗi. Làm màn Splash, Đăng nhập, Đăng ký và tab Hồ sơ tối giản có nút Đăng xuất. Lưu token và chạy test cho lớp lõi. Nghiệm thu khi đăng nhập được bằng `user1@eventhub.test`, mở lại app vẫn giữ phiên hợp lệ, token hết hạn hoặc sai đưa về Đăng nhập, và đăng xuất xóa phiên cục bộ.
 - **GĐ2 Khám phá + chi tiết:** danh sách, tìm, lọc, phân trang, chi tiết (chưa có nút ghi). Nghiệm thu khi danh sách mặc định hiển thị các sự kiện chưa hủy còn buổi chưa kết thúc. Lọc `da_ket_thuc` thấy "Gặp gỡ Cộng đồng", lọc `da_huy` thấy hai sự kiện đã hủy trong dữ liệu demo nguyên trạng.
 - **GĐ3 Đăng ký:** đăng ký/hủy đăng ký từng buổi, tab "Đã đăng ký". Nghiệm thu khi buổi đã đầy ẩn nút Đăng ký, luồng đăng ký → hủy → đăng ký lại hoạt động, và test mô phỏng `SCHEDULE_FULL` xác nhận app tải lại chi tiết khi chỗ cuối vừa được người khác lấy.
-- **GĐ4 Sự kiện của tôi + tạo:** danh sách, form tạo kèm lịch và ảnh, ánh xạ lỗi vào ô.
+- **GĐ4 Sự kiện của tôi + tạo:** danh sách, form tạo kèm lịch và ảnh, ánh xạ lỗi vào ô. Nghiệm thu khi owner tạo được sự kiện 2 buổi kèm ảnh bìa và thấy ngay trong "Sự kiện của tôi" và "Khám phá", gửi dữ liệu sai thì lỗi hiện đúng ô kể cả `schedules.0.capacity`, và test cho `event_request_builder` đạt.
 - **GĐ5 Sửa, hủy, xóa, người đăng ký:** form sửa với buổi chỉ đọc và `version`, hủy, xóa, danh sách người đăng ký. Nghiệm thu khi sửa lệch `version` hiển thị hộp thoại tải lại, "Seminar Đã hủy còn đăng ký" ẩn nút Xóa cho tới khi người cuối hủy đăng ký và chủ tải lại dữ liệu, còn "Buổi giao lưu Đã hủy" có thể xóa ngay. Kiểm tra xử lý `EVENT_HAS_ACTIVE_REGISTRATIONS` bằng test với response mô phỏng.
-- **GĐ6 Hồ sơ + hoàn thiện:** sửa hồ sơ/ảnh, rà trạng thái tải/rỗng/lỗi, chế độ tối, README mobile, build APK release với `flutter build apk --release --dart-define=API_BASE_URL=https://eventhub.example.com`. Thay URL ví dụ bằng URL backend đã triển khai rồi thử kết nối. Nếu demo qua LAN, dùng APK debug theo mục 3.
+- **GĐ6 Hồ sơ + hoàn thiện:** sửa hồ sơ/ảnh, rà trạng thái tải/rỗng/lỗi, chế độ tối, README mobile, build APK release với `flutter build apk --release --dart-define=API_BASE_URL=https://eventhub.example.com`. Chỉ làm bước release khi backend đã triển khai HTTPS: thay URL ví dụ bằng URL thật rồi thử kết nối. Nếu demo local qua LAN, dùng APK debug theo mục 3. Nghiệm thu khi sửa hồ sơ, đổi và xóa avatar hoạt động, ba trạng thái tải/rỗng/lỗi có đủ ở mọi màn dữ liệu, chế độ tối không lỗi hiển thị, và chạy trọn kịch bản mục 10 trên emulator hoặc điện thoại thật.
 
 ## 10. Kịch bản demo (nghiệm thu cuối)
 Tài khoản demo gồm `owner@eventhub.test`, `user1@eventhub.test` và `user2@eventhub.test`. Ba tài khoản seed dùng mật khẩu `password123`.
