@@ -1,6 +1,6 @@
 # Đặc tả ứng dụng di động EventHub (Flutter, Android)
 
-Ứng dụng di động cho đề tài niên luận "Ứng dụng quản lý và đăng ký sự kiện". Ứng dụng là công cụ chung, không gắn với một trường: không dùng chữ "sinh viên", mã số sinh viên, logo hay tên trường trong giao diện, văn bản và dữ liệu mẫu của app. Backend Laravel đã hoàn thành. Ứng dụng này chỉ là client của REST API đó. Quy tắc làm việc nằm trong `AGENTS.md`. Triển khai giao diện theo đặc tả đã duyệt ở mục 12.
+Ứng dụng di động cho đề tài niên luận "Ứng dụng quản lý và đăng ký sự kiện". Ứng dụng là công cụ chung, không gắn với một trường: không dùng chữ "sinh viên", mã số sinh viên, logo hay tên trường trong giao diện, văn bản và dữ liệu mẫu của app. Backend Laravel đã hoàn thành. Ứng dụng này chỉ là client của REST API đó. Quy tắc làm việc nằm trong `AGENTS.md`. Giao diện triển khai theo mục 12. Không có mockup đi kèm; nếu người dùng đính kèm ảnh thiết kế thì ảnh đó được ưu tiên khi khác với mục 12.
 
 ## 1. Phạm vi
 Làm UC01–UC17 trên Android. Nguồn tài liệu: ưu tiên bản chép cục bộ trong `../backend/` nếu có; nếu không có thì dùng các liên kết dưới đây; nếu không mở được liên kết (ví dụ repo private) thì báo người dùng đính kèm file, không đoán nội dung. Dùng số hiệu UC theo [PHAM-VI.md của backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/PHAM-VI.md). Đối chiếu endpoint và cấu trúc JSON với [README backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/README.md) và [routes/api.php](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/routes/api.php). Quy tắc nghiệp vụ theo mục 3 của [prompt-backend.md](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/prompt-backend.md).
@@ -14,9 +14,10 @@ Ngoài phạm vi: chế độ ngoại tuyến, thông báo đẩy, QR, thêm và
 
 ## 2. Công nghệ
 - Flutter stable đang cài trên máy, Dart null-safety. Chỉ Android.
-- `flutter_riverpod` (không dùng sinh mã), `go_router`, `dio`, `flutter_secure_storage`, `image_picker`, `flutter_localizations` (SDK), `intl` (gọi `initializeDateFormatting('vi')` để định dạng ngày giờ). Trong `MaterialApp.router`, đặt `locale: Locale('vi')`, `supportedLocales: [Locale('vi')]` và `localizationsDelegates: GlobalMaterialLocalizations.delegates` để bộ chọn ngày giờ hiển thị tiếng Việt, `cached_network_image`. Thư viện test: `flutter_test`, `mocktail`.
+- `flutter_riverpod` (không dùng sinh mã), `go_router`, `dio`, `flutter_secure_storage`, `image_picker`, `cached_network_image`, `flutter_localizations` (SDK) và `intl`. Thư viện test: `flutter_test`, `mocktail`.
+- Gọi `initializeDateFormatting('vi')` trước khi dùng `intl`. Trong `MaterialApp.router`, đặt `locale: Locale('vi')`, `supportedLocales: [Locale('vi')]` và `localizationsDelegates: GlobalMaterialLocalizations.delegates` để bộ chọn ngày giờ hiển thị tiếng Việt.
 - Model viết tay (`fromJson`), không dùng freezed/json_serializable.
-- Material 3, hỗ trợ sáng và tối. Dùng một cấu hình theme chung với màu, chữ, khoảng cách và bố cục theo mục 12.
+- Material 3, hỗ trợ sáng và tối. Dùng một cấu hình theme chung với màu, chữ, khoảng cách và bố cục theo mục 12. Dựng `ColorScheme` từ bảng màu ở mục 12.1, không dùng `fromSeed`.
 - Tên hiển thị "EventHub". Giữ nguyên application id hiện có của dự án là `com.example.mobile`, không đổi tên package.
 
 Cấu trúc thư mục (feature-first, hai tầng `data` và `presentation`, không có tầng `domain` vì đề tài nhỏ):
@@ -44,7 +45,7 @@ lib/
 │   ├── theme/app_theme.dart
 │   ├── utils/
 │   │   ├── date_formatter.dart       # phân tích chặt và định dạng DD-MM-YYYY, HH:mm:ss; hiển thị dd/MM/yyyy, HH:mm
-│   │   └── snackbar_helper.dart
+│   │   └── toast_helper.dart         # toast trượt từ trên xuống, theo mục 12.7
 │   └── widgets/                      # chỉ widget không gắn nghiệp vụ riêng
 │       ├── status_badge.dart
 │       ├── network_image_box.dart    # ảnh bìa và avatar, có ảnh thay thế khi null hoặc lỗi; sửa host localhost
@@ -85,7 +86,7 @@ Ghi chú cấu trúc:
 ## 3. Cấu hình môi trường
 - Đọc địa chỉ gốc từ `API_BASE_URL` qua `--dart-define`. App tự nối `/api/v1`. Bản debug mặc định dùng `http://10.0.2.2:8000`. Bản release không có giá trị mặc định: nếu thiếu `API_BASE_URL`, `app_config` dừng sớm với thông báo rõ ràng, không để lỗi mạng khó hiểu.
 - Emulator dùng `10.0.2.2:8000`. Điện thoại thật dùng IP LAN của máy chạy backend, ví dụ `flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000`. Backend cần chạy `php artisan serve --host=0.0.0.0` và điện thoại cùng mạng Wi‑Fi.
-- Khai báo quyền `INTERNET` trong manifest chính của Android. Chỉ bật `usesCleartextTraffic` trong manifest debug để chạy với backend local. Mặc định nghiệm thu và demo bằng `flutter run` hoặc APK debug kết nối backend local qua LAN. Chỉ build và nghiệm thu APK release khi người dùng đã triển khai backend HTTPS. Để tạo APK debug kết nối backend HTTP qua LAN, dùng (`flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.1.10:8000`) và ghi cách chạy trong README.
+- Khai báo quyền `INTERNET` trong manifest chính của Android. Chỉ bật `usesCleartextTraffic` trong manifest debug để chạy với backend local. Mặc định nghiệm thu và demo bằng `flutter run` hoặc APK debug kết nối backend local qua LAN. Chỉ build và nghiệm thu APK release khi người dùng đã triển khai backend HTTPS. Để tạo APK debug kết nối backend HTTP qua LAN, dùng `flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.1.10:8000` và ghi cách chạy trong README.
 - `image_url` và `avatar_url` là URL tuyệt đối hoặc `null`. Cấu hình `APP_URL` của backend theo địa chỉ thiết bị truy cập được. Để hỗ trợ demo local, bản debug có thể dùng scheme, host và port từ `API_BASE_URL` khi URL ảnh trỏ tới `localhost` hoặc `127.0.0.1`, đồng thời giữ nguyên đường dẫn và query của ảnh. Ghi cách xử lý vào mục "Quyết định phát sinh".
 - Cấp quyền đọc ảnh: dùng trình chọn ảnh hệ thống của `image_picker`, không xin quyền kho lưu trữ rộng.
 
@@ -99,13 +100,13 @@ Ghi chú cấu trúc:
 | Tình huống | Hành vi |
 |---|---|
 | 401 `UNAUTHENTICATED` (ngoại trừ khi đang đăng nhập) | Xóa token, về màn Đăng nhập, báo "Phiên đăng nhập đã hết hạn" |
-| 403 `FORBIDDEN` | Snackbar dùng `message` của máy chủ |
+| 403 `FORBIDDEN` | Toast dùng `message` của máy chủ |
 | 404 `NOT_FOUND` | Màn "Không tìm thấy", nút quay lại; nếu đang ở danh sách thì làm mới |
 | 422 `INVALID_CREDENTIALS` | Hiện dưới form đăng nhập, không phân biệt email hay mật khẩu sai |
 | 422 `VALIDATION_FAILED` | Gắn `errors[field][0]` vào đúng ô nhập. Khóa lịch dạng `schedules.0.capacity` gắn vào ô tương ứng của thẻ buổi thứ 0 |
 | 429 `TOO_MANY_REQUESTS` | Đọc header `Retry-After`, hiện "Thử lại sau N giây", khóa nút tương ứng trong thời gian đó |
 | 413 `PAYLOAD_TOO_LARGE` | "Tệp quá lớn". Dựa vào HTTP status kể cả khi máy chủ trả body ngoài định dạng JSON |
-| 500 `INTERNAL_ERROR` và lỗi khác | Thông báo chung. Cho thử lại với thao tác đọc. Nếu `POST /events` bị timeout, mất kết nối khi đang gửi hoặc trả lỗi 5xx, giữ dữ liệu form, báo **Chưa xác nhận được kết quả** và hướng dẫn kiểm tra tab **Quản lý sự kiện** trước khi gửi lại. Không tự gửi lại yêu cầu tạo sự kiện. |
+| 500 `INTERNAL_ERROR` và lỗi khác | Thông báo chung. Cho thử lại với thao tác đọc. Nếu `POST /events` bị timeout, mất kết nối khi đang gửi hoặc trả lỗi 5xx, giữ dữ liệu form, báo **Chưa xác nhận được kết quả** và hướng dẫn kiểm tra tab **Quản lý sự kiện** trước khi gửi lại. Không tự gửi lại yêu cầu tạo sự kiện. Dùng hộp thoại cho thông báo này, không dùng toast tự ẩn. |
 | 409 | Xem bảng mã 409 bên dưới |
 
 Mã 409 (hiện `message` của máy chủ, kèm hành động):
@@ -116,7 +117,7 @@ Mã 409 (hiện `message` của máy chủ, kèm hành động):
 | `SCHEDULE_NOT_EDITABLE`, `SCHEDULE_ALREADY_STARTED` | Tải lại chi tiết và cập nhật nút theo cờ mới. Với buổi vừa bắt đầu, cập nhật trạng thái chỉ đọc trong form sửa |
 | `EVENT_VERSION_CONFLICT` | Hộp thoại "Sự kiện vừa được thay đổi", nút "Tải lại dữ liệu mới" (nạp lại form từ server, nêu rõ phần đang nhập sẽ mất) |
 | `EVENT_CANCELLED`, `EVENT_LOCKED` | Tải lại chi tiết và cập nhật các nút. Nếu lỗi xảy ra khi lưu form sửa, báo lý do trước khi đóng form |
-| `SCHEDULE_HAS_ACTIVE_REGISTRATIONS`, `CAPACITY_BELOW_ACTIVE_REGISTRATIONS` | Gắn lỗi vào buổi liên quan nếu xác định được, nếu không hiện snackbar |
+| `SCHEDULE_HAS_ACTIVE_REGISTRATIONS`, `CAPACITY_BELOW_ACTIVE_REGISTRATIONS` | Gắn lỗi vào buổi liên quan nếu xác định được, nếu không hiện toast lỗi |
 | `EVENT_NOT_CANCELLED`, `EVENT_HAS_ACTIVE_REGISTRATIONS` | Tải lại chi tiết, cập nhật nút Xóa |
 
 - Cờ `can_register`, `can_cancel_registration`, `can_edit`, `can_cancel_event`, `can_delete` do server tính. App **chỉ dùng chúng để bật/ẩn nút**, không tự suy ra quyền từ ngày giờ. Server vẫn là nơi quyết định cuối.
@@ -134,7 +135,7 @@ Mã 409 (hiện `message` của máy chủ, kèm hành động):
 | `GET /me/registrations` | `RegisteredEvent` | `schedules[]` chỉ gồm các buổi người dùng còn đăng ký. Có thể gồm buổi đã kết thúc hoặc buổi thuộc sự kiện đã hủy. |
 | `GET /events/{id}` | `EventDetail` | `description`, `creator{id,full_name,email,avatar_url}`, `version`, `updated_at`, `schedules[]`, `can_edit`, `can_cancel_event`, `can_delete`. |
 
-- `Schedule` trong chi tiết và danh sách cá nhân gồm `id`, `date`, `start_time`, `end_time`, `location`, `capacity`, `registered_count`, `remaining_slots`, `status`, `my_registration`, `can_register`, `can_cancel_registration`. `my_registration` là `null` nếu người dùng chưa từng đăng ký buổi đó.
+- `Schedule` trong chi tiết và danh sách cá nhân gồm `id`, `date`, `start_time`, `end_time`, `location`, `capacity`, `registered_count`, `remaining_slots`, `status`, `my_registration`, `can_register`, `can_cancel_registration`. `my_registration` là `null` nếu người dùng chưa từng đăng ký buổi đó. Nếu đã từng đăng ký rồi hủy thì là bản ghi có `status = da_huy_dang_ky`, không phải `null`. Chỉ hiện nhãn **Đã đăng ký** khi `status = da_dang_ky`. Buổi đã hủy đăng ký mà `can_register = true` thì nút là **Đăng ký lại**.
 - `Registration` gồm `id`, `schedule_id`, `status`, `registered_at`, `cancelled_at`. `cancelled_at` là `null` khi đăng ký còn hiệu lực.
 - `Participant` gồm `id`, `user{id,full_name,email}`, `registered_at`.
 
@@ -184,24 +185,25 @@ Các màn trên phải phủ đủ UC01–UC17. Ở GĐ1, lập bảng đối ch
 
 ## 8. Kiểm thử
 - Unit test: phân tích/định dạng ngày giờ (gồm ngày sai như 31-02), ánh xạ lỗi API → `ApiException` và thông báo, `fromJson` theo response của từng endpoint ở mục 5, gồm ca Khám phá có `representative_schedule` và ca danh sách cá nhân/chi tiết chỉ có `schedules`, hàm dựng body tạo/sửa (đúng `schedules` giữ `id`, đúng `remove_image`).
-- Widget test: form đăng nhập hiện lỗi từ server; thẻ buổi chỉ hiện nút theo cờ `can_*`; form sự kiện khóa buổi chỉ đọc.
+- Unit test thêm: interceptor (`401` ở endpoint cần xác thực gọi `onUnauthorized`, `401` ở `/login` thì không), `paginated_notifier` (tải thêm thì nối, làm mới thì thay, lỗi giữa chừng giữ danh sách cũ và cho thử lại), tính khoảng ngày của **Hôm nay**, **Ngày mai**, **Cuối tuần** gồm trường hợp hôm nay là thứ Bảy và Chủ nhật, và công thức STT.
+- Widget test: form đăng nhập hiện lỗi từ server; thanh thao tác chi tiết hiện đúng nhãn cho các ca **Đã đầy**, **Đang diễn ra**, **Bạn đã đăng ký**, **Đăng ký lại**; thẻ buổi chỉ hiện nút theo cờ `can_*`; form sự kiện khóa buổi chỉ đọc.
 - Dùng `mocktail` thay repository; không gọi mạng thật trong test.
 - Thử thủ công theo mục 10 trên emulator và, nếu có, điện thoại thật.
 
 ## 9. Giai đoạn (dừng chờ OK sau mỗi giai đoạn)
-- **GĐ1 Nền tảng + tài khoản:** thiết lập nền tảng trên dự án Flutter hiện có, thêm theme, router, cấu hình môi trường, lớp API và xử lý lỗi. Làm màn Splash, Đăng nhập, Đăng ký và tab Hồ sơ tối giản có nút Đăng xuất. Lưu token và chạy test cho lớp lõi. Nghiệm thu khi đăng nhập được bằng `user1@eventhub.test`, mở lại app vẫn giữ phiên hợp lệ, token hết hạn hoặc sai đưa về Đăng nhập, và đăng xuất xóa phiên cục bộ.
-- **GĐ2 Khám phá + chi tiết:** danh sách, tìm, lọc, phân trang, chi tiết (chưa có nút ghi). Nghiệm thu khi danh sách mặc định hiển thị các sự kiện chưa hủy còn buổi chưa kết thúc. Lọc `da_ket_thuc` thấy "Gặp gỡ Cộng đồng", lọc `da_huy` thấy hai sự kiện đã hủy trong dữ liệu demo nguyên trạng.
+- **GĐ1 Nền tảng + tài khoản:** thiết lập nền tảng trên dự án Flutter hiện có, thêm theme, router, cấu hình môi trường, lớp API và xử lý lỗi. Làm bảng màu, theme sáng/tối, toast, khung thanh điều hướng (nút **+** chưa mở form), màn Splash, Đăng nhập, Đăng ký và tab Hồ sơ tối giản có nút Đăng xuất. Lưu token và chạy test cho lớp lõi. Nghiệm thu khi đăng nhập được bằng `user1@eventhub.test`, mở lại app vẫn giữ phiên hợp lệ, token hết hạn hoặc sai đưa về Đăng nhập, và đăng xuất xóa phiên cục bộ.
+- **GĐ2 Khám phá + chi tiết:** danh sách, tìm, hàng lọc nhanh theo ngày, bảng lọc nâng cao, phân trang, chi tiết có bộ chọn ngày và thanh thao tác (chưa có nút ghi). Chạy `php artisan migrate:fresh --seed` ngay trước khi nghiệm thu vì trạng thái "đang diễn ra" của dữ liệu mẫu chỉ đúng trong khoảng giờ đã seed. Nghiệm thu khi danh sách mặc định hiển thị các sự kiện chưa hủy còn buổi chưa kết thúc. Lọc `da_ket_thuc` thấy "Gặp gỡ Cộng đồng", lọc `da_huy` thấy hai sự kiện đã hủy trong dữ liệu demo nguyên trạng.
 - **GĐ3 Đăng ký:** đăng ký/hủy đăng ký từng buổi, tab "Đã đăng ký". Nghiệm thu khi buổi đã đầy ẩn nút Đăng ký, luồng đăng ký → hủy → đăng ký lại hoạt động, và test mô phỏng `SCHEDULE_FULL` xác nhận app tải lại chi tiết khi chỗ cuối vừa được người khác lấy.
-- **GĐ4 Quản lý sự kiện + tạo:** danh sách, form tạo kèm lịch và ảnh, ánh xạ lỗi vào ô. Nghiệm thu khi owner tạo được sự kiện 2 buổi kèm ảnh bìa và thấy ngay trong **Quản lý sự kiện** và **Khám phá**, test mô phỏng phản hồi `422 VALIDATION_FAILED` có `errors["schedules.0.capacity"]` xác nhận thông báo hiện ở ô **Sức chứa** của buổi đầu tiên, và test cho `event_request_builder` đạt.
-- **GĐ5 Sửa, hủy, xóa, người đăng ký:** form sửa với buổi chỉ đọc và `version`, hủy, xóa, danh sách người đăng ký. Nghiệm thu khi sửa lệch `version` hiển thị hộp thoại tải lại, "Seminar Đã hủy còn đăng ký" ẩn nút Xóa cho tới khi người cuối hủy đăng ký và chủ tải lại dữ liệu, còn "Buổi giao lưu Đã hủy" có thể xóa ngay. Kiểm tra xử lý `EVENT_HAS_ACTIVE_REGISTRATIONS` bằng test với response mô phỏng.
+- **GĐ4 Quản lý sự kiện + tạo:** danh sách, form tạo kèm lịch và ảnh, bộ chọn ngày chặn ngày quá khứ, ánh xạ lỗi vào ô. Nghiệm thu khi owner tạo được sự kiện 2 buổi kèm ảnh bìa và thấy ngay trong **Quản lý sự kiện** và **Khám phá**, test mô phỏng phản hồi `422 VALIDATION_FAILED` có `errors["schedules.0.capacity"]` xác nhận thông báo hiện ở ô **Sức chứa** của buổi đầu tiên, và test cho `event_request_builder` đạt.
+- **GĐ5 Sửa, hủy, xóa, người đăng ký:** form sửa với buổi chỉ đọc và `version`, hủy, xóa, bảng người đăng ký theo mục 12.5. Nghiệm thu khi sửa lệch `version` hiển thị hộp thoại tải lại, "Seminar Đã hủy còn đăng ký" ẩn nút Xóa cho tới khi người cuối hủy đăng ký và chủ tải lại dữ liệu, còn "Buổi giao lưu Đã hủy" có thể xóa ngay. Kiểm tra xử lý `EVENT_HAS_ACTIVE_REGISTRATIONS` bằng test với response mô phỏng.
 - **GĐ6 Hồ sơ + hoàn thiện:** sửa hồ sơ/ảnh, rà trạng thái tải/rỗng/lỗi, chế độ tối, README mobile, build APK release với `flutter build apk --release --dart-define=API_BASE_URL=https://eventhub.example.com`. Chỉ làm bước release khi backend đã triển khai HTTPS: thay URL ví dụ bằng URL thật rồi thử kết nối. Nếu demo local qua LAN, dùng APK debug theo mục 3. Nghiệm thu khi sửa hồ sơ, đổi và xóa avatar hoạt động, ba trạng thái tải/rỗng/lỗi có đủ ở mọi màn dữ liệu, chế độ tối không lỗi hiển thị, và chạy trọn kịch bản mục 10 trên emulator hoặc điện thoại thật.
 
 ## 10. Kịch bản demo (nghiệm thu cuối)
 Tài khoản demo gồm `owner@eventhub.test`, `user1@eventhub.test` và `user2@eventhub.test`. Ba tài khoản seed dùng mật khẩu `password123`.
 1. user1: đăng nhập → tìm "hội thảo" → đăng ký buổi → vào "Đã đăng ký" thấy → hủy → đăng ký lại.
-2. user1 mở "Thực hành Thiết kế API", kiểm tra nhãn **Đã đầy**, số chỗ còn lại bằng 0 và nút **Đăng ký** bị ẩn. Để thử `SCHEDULE_FULL` qua giao diện, chủ tạo một buổi tương lai có sức chứa 1 và chưa có đăng ký. Mở chi tiết bằng hai tài khoản tham gia, để tài khoản thứ nhất lấy chỗ cuối, rồi bấm đăng ký từ màn chi tiết cũ trên tài khoản thứ hai. App báo hết chỗ và tải lại chi tiết.
+2. user1 mở "Thực hành Thiết kế API", kiểm tra nhãn **Đã đầy**, số chỗ còn lại bằng 0 và nút **Đăng ký** bị ẩn. Để thử `SCHEDULE_FULL` qua giao diện, chủ tạo một buổi tương lai có sức chứa 1 và chưa có đăng ký. Mở chi tiết buổi đó bằng `user1` trong app và giữ nguyên màn hình. Dùng Thunder Client hoặc curl đăng ký buổi đó bằng `user2` để lấy chỗ cuối. Quay lại app và bấm **Đăng ký**. App báo hết chỗ và tải lại chi tiết. Không cần hai thiết bị.
 3. owner: tạo sự kiện có 2 buổi và ảnh bìa → thấy trong **Quản lý sự kiện** và **Khám phá**.
-4. owner: sửa mô tả; mở hai máy cùng sửa để tái hiện `EVENT_VERSION_CONFLICT`.
+4. owner: mở form sửa một sự kiện trong app và giữ nguyên. Dùng Thunder Client hoặc curl gửi `PATCH` đổi mô tả sự kiện đó với `version` hiện tại. Quay lại app, sửa và bấm lưu để tái hiện `EVENT_VERSION_CONFLICT`. Không cần hai thiết bị.
 5. owner: xem người đăng ký một buổi.
 6. owner hủy sự kiện vừa tạo khi còn buổi chưa bắt đầu. Sau đó mở "Seminar Đã hủy còn đăng ký" từ tab **Quản lý sự kiện** và kiểm tra nút **Xóa** bị ẩn. user1 mở sự kiện từ tab **Đã đăng ký** và hủy đăng ký còn lại. owner tải lại chi tiết, kiểm tra nút **Xóa** xuất hiện và xóa sự kiện.
 7. Mất mạng giữa chừng hiện thông báo kết nối, không văng app.
@@ -216,16 +218,16 @@ Một số mô tả từ `DemoSeeder` hiện nhắc đến sinh viên hoặc tr�
 - Giữ chuỗi bí mật và APK ký thật ngoài Git.
 - Nếu quá trình triển khai phát sinh thay đổi về nghiệp vụ, hợp đồng API hoặc phạm vi đã được người dùng chấp thuận, cập nhật mục liên quan trong `prompt-mobile.md` cùng với thay đổi mã. Ghi quyết định hoặc sai lệch phù hợp trong báo cáo giai đoạn và README mobile.
 
-## 12. Đặc tả giao diện EventHub đã duyệt
+## 12. Đặc tả giao diện EventHub
 
-Triển khai theo bố cục, thứ tự thành phần và nhãn tiếng Việt bên dưới. Dùng dữ liệu API và các cờ thao tác ở mục 4–6. Khi một thiết bị hẹp hơn bản mẫu, ưu tiên giữ thứ tự nội dung, khả năng cuộn và vùng chạm.
+Triển khai theo bố cục, thứ tự thành phần và nhãn tiếng Việt bên dưới. Dùng dữ liệu API và các cờ thao tác ở mục 4–6. Khi màn hình hẹp, ưu tiên giữ thứ tự nội dung, khả năng cuộn và vùng chạm.
 
 ### 12.1. Màu, chữ và bố cục chung
 
-- Giữ Material 3, dùng Roboto và màu tím EventHub. Dùng các màu dưới đây làm màu giao diện. Khi tạo theme, gán rõ các màu này vào vai trò tương ứng.
+- Giữ Material 3, dùng Roboto và màu tím EventHub. Dùng các màu dưới đây làm màu giao diện. Khi tạo theme, gán rõ các màu này vào vai trò tương ứng của `ColorScheme`. Màu lỗi, thành công, cảnh báo và thông tin dùng cho toast, nhãn trạng thái và thông báo lỗi tại ô.
 - Lề ngang màn hình 16 dp, khoảng cách thường giữa các phần 12 hoặc 16 dp. Thẻ ảnh bo góc 16 dp, ô nhập và nút thường bo góc 12 dp. Vùng chạm tối thiểu 48 × 48 dp kể cả nút biểu tượng. Cho phép tiêu đề và nội dung xuống dòng khi cỡ chữ hệ thống tăng.
 - Tên sự kiện trong danh sách cỡ 17 sp, đậm và tối đa hai dòng. Tên sự kiện trong chi tiết cỡ 24 sp, đậm và có thể xuống dòng đầy đủ. Tiêu đề nhóm cỡ 16 sp, nội dung phụ cỡ 13 sp. Ngày giờ hiển thị theo mục 4.
-- Logo EventHub dùng biểu tượng bốn cánh màu trắng trên nền tím. Trên thanh trên cùng dùng kích thước 26 dp. Trên Đăng nhập và Đăng ký dùng 56 dp, bo góc 17 dp.
+- Logo EventHub dùng biểu tượng bốn cánh màu trắng trên nền tím. Trên thanh trên cùng dùng kích thước 26 dp. Trên Đăng nhập và Đăng ký dùng 56 dp, bo góc 17 dp. Vẽ logo bằng code (`CustomPainter` hoặc widget), không cần file ảnh. Nếu người dùng đính kèm file logo thì dùng file đó.
 
 | Vai trò màu | Sáng | Tối |
 |---|---|---|
@@ -237,11 +239,15 @@ Triển khai theo bố cục, thứ tự thành phần và nhãn tiếng Việt 
 | Nút chính và mục đã chọn | `#603BC6` | `#CBB6FF` |
 | Chữ trên nút chính | `#FFFFFF` | `#23183A` |
 | Nền tím nhạt | `#EFE9FF` | `#3B2D54` |
+| Lỗi | `#B3261E` | `#F2B8B5` |
+| Thành công | `#1B7F4B` | `#7FD6A0` |
+| Cảnh báo | `#A15C00` | `#F5C26B` |
+| Thông tin | `#603BC6` | `#CBB6FF` |
 
 ### 12.2. Thanh trên cùng và thanh điều hướng
 
 - Ở bốn tab chính, thanh trên cùng có logo và tên **EventHub** bên trái, ảnh đại diện tròn 34 dp của người đang đăng nhập bên phải, cùng một hàng. Chạm ảnh để mở **Hồ sơ**. Lấy ảnh từ `avatar_url` của tài khoản hiện tại, cập nhật ngay sau khi lưu hồ sơ. Dùng ảnh thay thế khi thiếu hoặc tải lỗi.
-- Thanh dưới có năm vị trí theo thứ tự **Khám phá** → **Đã đăng ký** → nút **+** → biểu tượng **Quản lý sự kiện** → **Hồ sơ**. Bốn vị trí là tab, nút **+** là thao tác mở form. Đặt nút tím khoảng 52 × 48 dp ở chính giữa thanh, dùng nhãn trợ năng **Tạo sự kiện**. Mục Quản lý chỉ có biểu tượng trên thanh, dùng nhãn trợ năng **Quản lý sự kiện**. Bỏ chữ **Sự kiện của tôi** trên thanh và tiêu đề lớn trong nội dung tab.
+- Thanh dưới có năm vị trí theo thứ tự **Khám phá** → **Đã đăng ký** → nút **+** → biểu tượng **Quản lý sự kiện** → **Hồ sơ**. Bốn vị trí là tab, nút **+** là thao tác mở form. Đặt nút tím khoảng 52 × 48 dp ở chính giữa thanh, dùng nhãn trợ năng **Tạo sự kiện**. Mục Quản lý có biểu tượng kèm chữ ngắn **Quản lý** như ba mục còn lại, nhãn trợ năng **Quản lý sự kiện**. Không dùng chữ **Sự kiện của tôi**. Trang Quản lý có dòng tiêu đề nhỏ **Quản lý sự kiện** phía trên danh sách. Khám phá và Đã đăng ký không có tiêu đề lớn trong nội dung. Nút **+** không phải một nhánh của `StatefulShellRoute`: ánh xạ chỉ số trên thanh sang chỉ số nhánh, và chạm **+** chỉ mở form, không đổi tab đang chọn. Ở GĐ1 nút **+** đã hiển thị nhưng chưa mở form.
 - Màn chi tiết, người đăng ký và các form mở từ tab dùng nút quay lại. Đặt thanh dưới và thanh thao tác chi tiết trong `SafeArea` để chừa vùng điều hướng hệ thống.
 
 ### 12.3. Tài khoản và hồ sơ
@@ -260,8 +266,8 @@ Triển khai theo bố cục, thứ tự thành phần và nhãn tiếng Việt 
 
 - Phía dưới thanh EventHub là một hàng gồm ô **Tìm sự kiện, địa điểm…** và nút biểu tượng **Bộ lọc**. Bỏ tiêu đề lớn **Khám phá** ngay trên ô tìm kiếm.
 - Dưới ô tìm kiếm đặt một hàng cuộn ngang gồm **Sắp diễn ra**, **Hôm nay**, **Ngày mai**, **Cuối tuần**. Mục chọn dùng nền tím và màu chữ tương phản. Mặc định chọn **Sắp diễn ra**. Bộ lọc trạng thái vẫn nằm trong bảng lọc mở từ dưới.
-- Tính các mốc theo ngày Việt Nam. **Hôm nay** và **Ngày mai** gửi cùng một ngày cho `start_date` và `end_date`. **Cuối tuần** dùng thứ Bảy và Chủ nhật của cuối tuần gần nhất chưa qua. Nếu hôm nay là Chủ nhật, dùng Chủ nhật hiện tại làm cả hai đầu. **Sắp diễn ra** dùng phạm vi mặc định của backend. Khi áp dụng bộ lọc nâng cao, dùng khoảng ngày và trạng thái từ bảng lọc. Hiện tóm tắt bộ lọc đang áp dụng và nút **Xóa bộ lọc** đưa về **Sắp diễn ra**.
-- Dùng chung `EventCard` cho ba tab danh sách. Ảnh bìa ở trên, gần tỷ lệ 16:9, phủ chiều rộng nội dung, cắt ảnh vừa khung và bo góc 16 dp. Bên dưới ảnh lần lượt là tên sự kiện, ngày và giờ, địa điểm, nhãn trạng thái. Nền thẻ cùng nền danh sách, không cần viền bao toàn bộ. Nếu thiếu ảnh, dùng ảnh bìa mặc định của EventHub. Chạm toàn bộ thẻ để mở chi tiết.
+- Tính các mốc theo ngày Việt Nam. **Hôm nay** và **Ngày mai** gửi cùng một ngày cho `start_date` và `end_date`. **Cuối tuần** dùng thứ Bảy và Chủ nhật của cuối tuần gần nhất chưa qua. Nếu hôm nay là Chủ nhật, dùng Chủ nhật hiện tại làm cả hai đầu. **Sắp diễn ra** dùng phạm vi mặc định của backend. Khi áp dụng bộ lọc nâng cao, dùng khoảng ngày và trạng thái từ bảng lọc. Khi áp dụng bộ lọc nâng cao, bỏ chọn các nút lọc nhanh. Hiện tóm tắt bộ lọc đang áp dụng và nút **Xóa bộ lọc** đưa về **Sắp diễn ra**. Thẻ luôn hiển thị buổi đại diện do API chọn, nên khi lọc theo ngày, ngày trên thẻ có thể khác ngày đang lọc. Đây là hành vi đúng của backend.
+- Dùng chung `EventCard` cho ba tab danh sách. Ảnh bìa ở trên, gần tỷ lệ 16:9, phủ chiều rộng nội dung, cắt ảnh vừa khung và bo góc 16 dp. Bên dưới ảnh lần lượt là tên sự kiện, ngày và giờ, địa điểm, nhãn trạng thái. Nền thẻ cùng nền danh sách, không cần viền bao toàn bộ. Nếu thiếu ảnh, dùng khung nền tím gradient kèm logo EventHub vẽ bằng code, không cần file ảnh. Chạm toàn bộ thẻ để mở chi tiết.
 - Khám phá hiển thị dữ liệu buổi đại diện từ API. Trong tab Đã đăng ký, giữ một thẻ mỗi sự kiện và chỉ trình bày các ngày đã đăng ký từ `GET /me/registrations`. Bỏ tiêu đề lớn **Đã đăng ký** trong nội dung trang, giữ nhãn điều hướng để người dùng biết đang ở tab nào. Trong tab Quản lý sự kiện, hiển thị sự kiện từ `GET /me/events` và dùng nút **+** ở thanh dưới để tạo.
 
 ### 12.5. Chi tiết sự kiện và bảng người đăng ký
@@ -269,16 +275,16 @@ Triển khai theo bố cục, thứ tự thành phần và nhãn tiếng Việt 
 1. Thứ tự chi tiết từ trên xuống: **ảnh bìa → tên sự kiện và trạng thái → Lịch trình → Giới thiệu sự kiện → Người tổ chức → thao tác quản lý nếu có**.
 2. Trong **Lịch trình**, đặt toàn bộ ngày vào một vùng chọn cuộn ngang. Mỗi nút ngày ghi `dd/MM`. Tô tím ngày đang chọn và đánh dấu trạng thái chọn cho trình đọc màn hình. Nếu mở từ thẻ gắn với một ngày cụ thể và ngày đó thuộc lịch, chọn sẵn ngày đó. Trường hợp khác, chọn ngày sớm nhất chưa kết thúc. Nếu tất cả đã kết thúc, chọn ngày đầu tiên.
 3. Ngay dưới hàng chọn ngày hiển thị ngày đầy đủ gồm thứ và `dd/MM/yyyy`, giờ bắt đầu–kết thúc, địa điểm, số chỗ đã đăng ký trên sức chứa. Chạm ngày khác thì cập nhật cả thông tin và nút thao tác cho ngày đó. Dùng nhãn **Lịch trình** và ngày cụ thể. Bỏ nhãn **Các buổi** và **Buổi 1**, **Buổi 2**.
-4. Với người tham gia, thanh thao tác cố định dưới màn hình hiển thị ngày đang chọn, số chỗ còn lại hoặc trạng thái **Đã đầy**, **Đã kết thúc**, **Đã hủy**. Hiện **Đăng ký** hoặc **Hủy đăng ký** theo cờ của lịch đang chọn. Khi cả hai cờ đều tắt, chỉ hiển thị thông tin trạng thái. Dành đủ khoảng trống để thanh không che nội dung.
+4. Với người tham gia, thanh thao tác cố định dưới màn hình hiển thị ngày đang chọn, số chỗ còn lại hoặc trạng thái **Đã đầy**, **Đã kết thúc**, **Đã hủy**. Hiện **Đăng ký** hoặc **Hủy đăng ký** theo cờ của lịch đang chọn. Khi cả hai cờ đều tắt, chỉ hiển thị thông tin trạng thái: **Đang diễn ra** cho buổi đang diễn ra, và **Bạn đã đăng ký** nếu `my_registration.status = da_dang_ky` mà không thể hủy. Dành đủ khoảng trống để thanh không che nội dung.
 5. Thẻ **Người tổ chức** có ảnh tròn khoảng 50 dp bên trái, họ tên và email bên phải. Dùng `creator.avatar_url`. Nếu thiếu ảnh hoặc tải lỗi, hiển thị ảnh thay thế trong cùng khung.
 6. Với chủ sự kiện, đặt nút **Người đăng ký** ngay trong vùng ngày đang chọn. Đặt **Sửa sự kiện**, **Hủy sự kiện**, **Xóa sự kiện** ở cuối nội dung cuộn, sau thẻ Người tổ chức. Chỉ hiện thao tác được cờ tương ứng cho phép.
-7. Màn **Người đăng ký** hiển thị ngày đang chọn, tên sự kiện và bảng. Hàng tiêu đề của khung bảng có **Danh sách người đăng ký** bên trái và chữ nhỏ **Tổng: N người** ở góc trên bên phải. N lấy từ `meta.total`, kể cả khi đang xem một trang khác. Các cột theo thứ tự **STT | Họ và tên | Email | Đăng ký lúc**. STT nối tiếp qua các trang. Cho phép tên và email xuống dòng. Hiển thị ngày và giờ đăng ký trên hai dòng nếu hẹp. Nếu rỗng, hiện **Chưa có người đăng ký ngày này** trong bảng và tổng bằng 0.
+7. Màn **Người đăng ký** hiển thị ngày đang chọn, tên sự kiện và bảng. Hàng tiêu đề của khung bảng có **Danh sách người đăng ký** bên trái và chữ nhỏ **Tổng: N người** ở góc trên bên phải. N lấy từ `meta.total`, kể cả khi đang xem một trang khác. Các cột theo thứ tự **STT | Họ và tên | Email | Đăng ký lúc**. STT nối tiếp qua các trang theo công thức `(trang − 1) × per_page + vị trí trong trang`. Cho phép tên và email xuống dòng. Hiển thị ngày và giờ đăng ký trên hai dòng nếu hẹp. Nếu rỗng, hiện **Chưa có người đăng ký ngày này** trong bảng và tổng bằng 0.
 
 ### 12.6. Form tạo và sửa sự kiện
 
 - Tiêu đề **Tạo sự kiện** hoặc **Sửa sự kiện** chỉ xuất hiện trên thanh đầu màn hình. Bố cục form gồm **ảnh bìa → Tiêu đề → Mô tả → Lịch trình → nút gửi**. Cho xem trước, thay và xóa ảnh theo mục 6.
 - Đặt **+ Thêm ngày** cạnh tiêu đề **Lịch trình**. Mỗi khối ngày gồm bộ chọn ngày, giờ bắt đầu và kết thúc, địa điểm, sức chứa và **Bỏ ngày** nếu được phép. Lịch đã bắt đầu hoặc đã kết thúc hiển thị thông tin và nhãn **Chỉ đọc**.
-- Trong bộ chọn ngày, làm mờ và vô hiệu hóa mọi ngày trước hôm nay theo giờ Việt Nam. Vẫn cho chọn hôm nay nếu giờ bắt đầu hợp lệ. Khi sửa, ngày trong quá khứ vẫn hiển thị ở khối chỉ đọc với dữ liệu gốc. Lỗi nhập liệu hiển thị ngay dưới trường tương ứng.
+- Trong bộ chọn ngày, làm mờ và vô hiệu hóa mọi ngày trước hôm nay theo giờ Việt Nam (tính "hôm nay" như mục 4, không dùng ngày của thiết bị). Vẫn cho chọn hôm nay nếu giờ bắt đầu hợp lệ. Khi sửa, ngày trong quá khứ vẫn hiển thị ở khối chỉ đọc với dữ liệu gốc. Lỗi nhập liệu hiển thị ngay dưới trường tương ứng.
 - Nút **Tạo sự kiện** hoặc **Lưu thay đổi** nằm cuối form, rộng hết phần nội dung. Trong lúc gửi, vô hiệu hóa nút và hiện chỉ báo tiến độ.
 
 ### 12.7. Thông báo và tiêu chí nghiệm thu giao diện
@@ -292,5 +298,6 @@ Triển khai theo bố cục, thứ tự thành phần và nhãn tiếng Việt 
 | Lỗi | Đỏ, dấu chấm than hoặc dấu nhân | Không tải được danh sách. Kiểm tra kết nối rồi thử lại. |
 | Thông tin | Tím, biểu tượng thông tin | Sự kiện này đã bị hủy. |
 
+- Toast chỉ dùng cho kết quả ngắn, không cần quyết định. Cho trình đọc màn hình đọc nội dung toast (live region hoặc `SemanticsService`). Thông báo quan trọng hoặc cần người dùng làm gì đó dùng hộp thoại.
 - Viết thông báo tiếng Việt tự nhiên, nêu kết quả hoặc việc người dùng có thể làm tiếp. Không hiện mã lỗi backend dưới dạng nội dung người dùng phải tự giải mã. Lỗi `422` hiển thị đúng ô, kể cả trường của lịch nhiều ngày.
 - Khi nghiệm thu, kiểm tra trên màn hình Android hẹp và trong cả hai chế độ màu. Thử hiện/ẩn độc lập hai ô mật khẩu, đổi avatar và nhìn ảnh cập nhật trên thanh EventHub, đổi ngày trong chi tiết và kiểm tra thông tin cập nhật đúng, mở bảng người đăng ký theo từng ngày, thử chọn ngày quá khứ và xác nhận toast hiện từ trên xuống.
