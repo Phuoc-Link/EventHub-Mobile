@@ -1,9 +1,9 @@
 # Đặc tả ứng dụng di động EventHub (Flutter, Android)
 
-Ứng dụng cho niên luận "Ứng dụng quản lý và đăng ký sự kiện dành cho sinh viên Đại học Cần Thơ". Backend Laravel đã hoàn thành. Ứng dụng này chỉ là client của REST API đó. Quy tắc làm việc: `AGENTS.md`.
+Ứng dụng di động cho đề tài niên luận "Ứng dụng quản lý và đăng ký sự kiện". Ứng dụng là công cụ chung, không gắn với một trường: không dùng chữ "sinh viên", mã số sinh viên, logo hay tên trường trong giao diện, văn bản và dữ liệu mẫu của app. Backend Laravel đã hoàn thành. Ứng dụng này chỉ là client của REST API đó. Quy tắc làm việc: `AGENTS.md`.
 
 ## 1. Phạm vi
-Làm UC01–UC17 trên Android:
+Làm UC01–UC17 trên Android. Số hiệu UC dùng đúng như `PHAM-VI.md` của backend (nếu lệch với file này thì theo `PHAM-VI.md`):
 - Tài khoản: đăng ký, đăng nhập, đăng xuất, xem và sửa hồ sơ (kèm ảnh đại diện).
 - Người tham gia: khám phá, tìm và lọc sự kiện, xem chi tiết, đăng ký từng buổi, hủy đăng ký, xem sự kiện đã đăng ký.
 - Chủ sự kiện: tạo, sửa (kèm lịch nhiều buổi và ảnh bìa), hủy sự kiện, xóa sự kiện đã hủy, xem danh sách người đăng ký từng buổi, xem sự kiện của tôi.
@@ -15,19 +15,70 @@ Ngoài phạm vi: chế độ ngoại tuyến, thông báo đẩy, QR, thêm và
 - `flutter_riverpod` (không dùng sinh mã), `go_router`, `dio`, `flutter_secure_storage`, `image_picker`, `intl` (locale `vi`), `cached_network_image`. Thư viện test: `flutter_test`, `mocktail`.
 - Model viết tay (`fromJson`), không dùng freezed/json_serializable.
 - Material 3, hỗ trợ sáng và tối. AI tự chọn màu chủ đạo và bố cục, nhất quán toàn app (một `ColorScheme.fromSeed`, một bộ khoảng cách, thẻ bo góc).
-- Tên ứng dụng "EventHub". Application id đề xuất `vn.edu.ctu.eventhub` (xác nhận với người dùng ở GĐ1).
+- Tên ứng dụng "EventHub". Application id đề xuất `com.eventhub.mobile` (xác nhận với người dùng ở GĐ1).
 
-Cấu trúc:
+Cấu trúc thư mục (feature-first, hai tầng `data` và `presentation`, không có tầng `domain` vì đề tài nhỏ):
 ```
 lib/
-  main.dart, app.dart
-  core/ (config, network/api_client, errors, router, theme, widgets, utils/date_format, l10n/strings)
-  features/
-    auth/ (data, domain, presentation)
-    events/
-    registrations/
-    profile/
+├── main.dart                         # ProviderScope + runApp
+├── app.dart                          # MaterialApp.router, theme sáng/tối
+├── core/
+│   ├── config/app_config.dart        # API_BASE_URL (chỉ --dart-define, không dùng .env), nối /api/v1
+│   ├── constants/
+│   │   ├── api_endpoints.dart
+│   │   ├── app_enums.dart            # EventStatus, ScheduleStatus, RegistrationStatus + nhãn tiếng Việt; giá trị lạ -> unknown, không lỗi
+│   │   └── app_strings.dart          # chuỗi giao diện dùng chung và thông báo lỗi
+│   ├── network/
+│   │   ├── dio_client.dart
+│   │   ├── auth_interceptor.dart     # gắn Bearer; gặp 401 thì gọi callback onUnauthorized (không import provider, tránh vòng phụ thuộc); bỏ qua 401 của /login
+│   │   └── api_exception.dart        # ApiException, NetworkException, ánh xạ code -> thông báo, fieldErrors
+│   ├── pagination/
+│   │   ├── page_result.dart          # data + meta + links
+│   │   └── paginated_notifier.dart   # lớp dùng chung: tải trang đầu, tải thêm, làm mới, trạng thái lỗi; Explore, Sự kiện của tôi, Đã đăng ký, Người đăng ký đều dùng
+│   ├── router/
+│   │   ├── app_router.dart           # go_router + redirect theo trạng thái đăng nhập
+│   │   └── main_shell.dart           # thanh điều hướng dưới 4 tab (StatefulShellRoute)
+│   ├── storage/token_storage.dart    # flutter_secure_storage
+│   ├── theme/app_theme.dart
+│   ├── utils/
+│   │   ├── date_formatter.dart       # phân tích chặt và định dạng DD-MM-YYYY, HH:mm:ss; hiển thị dd/MM/yyyy, HH:mm
+│   │   └── snackbar_helper.dart
+│   └── widgets/                      # chỉ widget không gắn nghiệp vụ riêng
+│       ├── status_badge.dart
+│       ├── network_image_box.dart    # ảnh bìa và avatar, có ảnh thay thế khi null hoặc lỗi; sửa host localhost
+│       ├── empty_state_view.dart     # rỗng / lỗi + nút Thử lại
+│       ├── confirm_dialog.dart
+│       └── loading_view.dart
+└── features/
+    ├── auth/                         # đăng ký, đăng nhập, đăng xuất, khôi phục phiên
+    │   ├── data/models/{user_model, login_result}.dart
+    │   ├── data/auth_repository.dart
+    │   └── presentation/{providers/auth_provider.dart, screens/{splash,login,register}_screen.dart}
+    ├── events/                       # khám phá, chi tiết, tạo, sửa, hủy, xóa, sự kiện của tôi
+    │   ├── data/
+    │   │   ├── models/{event_summary, event_detail, schedule_model, creator_model}.dart
+    │   │   ├── event_repository.dart             # gọi API
+    │   │   └── event_request_builder.dart        # dựng body JSON hoặc multipart (tách riêng để unit test)
+    │   └── presentation/
+    │       ├── providers/{explore_provider, my_events_provider, event_detail_provider, event_form_provider}.dart
+    │       ├── screens/{explore, event_detail, event_form, my_events}_screen.dart
+    │       └── widgets/{event_card, schedule_item_card, schedule_form_tile, event_filter_sheet, image_picker_field, owner_actions_menu}.dart
+    ├── registrations/                # đăng ký/hủy đăng ký, đã đăng ký, người đăng ký
+    │   ├── data/models/{registration_model, participant_model}.dart
+    │   ├── data/registration_repository.dart
+    │   └── presentation/
+    │       ├── providers/{my_registrations_provider, registration_actions_provider, participants_provider}.dart
+    │       └── screens/{my_registrations, schedule_participants}_screen.dart
+    └── profile/
+        ├── data/profile_repository.dart
+        └── presentation/screens/{profile, edit_profile}_screen.dart
+test/                                 # phản chiếu lib/: core/, features/...
 ```
+Ghi chú cấu trúc:
+- `event_card` nằm trong `features/events` vì gắn với dữ liệu sự kiện; `core/widgets` chỉ chứa thành phần không biết gì về nghiệp vụ.
+- Thẻ danh sách dùng `EventSummary`, màn chi tiết dùng `EventDetail`; "Đã đăng ký" dùng `EventSummary` có kèm các buổi của tôi.
+- Màn Hồ sơ cập nhật lại người dùng hiện tại trong `auth_provider` sau khi sửa thành công.
+- Đây là cấu trúc đề xuất. AI được thêm hoặc gộp file nhỏ khi cần, nhưng giữ đúng ranh giới tầng và ghi thay đổi lớn vào "Quyết định phát sinh".
 
 ## 3. Cấu hình môi trường
 - Địa chỉ gốc: `String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8000')`. App tự nối `/api/v1`. Người dùng không nhập `/api/v1`.
@@ -95,24 +146,24 @@ Model phải chịu được trường lạ và trường `null` hợp lệ. Gi�
 Điều hướng: `go_router` có redirect theo trạng thái đăng nhập. Thanh dưới 4 tab: **Khám phá**, **Đã đăng ký**, **Sự kiện của tôi**, **Hồ sơ**.
 
 1. **Khởi động (splash):** đọc token; nếu có thì gọi `GET /me` để xác thực. 401 → Đăng nhập. Lỗi mạng → màn thử lại, không xóa token.
-2. **Đăng nhập (UC02) / Đăng ký (UC01):** kiểm tra định dạng phía app (email hợp lệ, mật khẩu không rỗng), lỗi chi tiết lấy từ server. Ẩn/hiện mật khẩu. Đăng ký thành công → Đăng nhập với email điền sẵn. Hiển thị yêu cầu mật khẩu đúng theo `RegisterRequest` của backend (đọc file này, không đoán).
-3. **Khám phá (UC05, UC06):** danh sách thẻ sự kiện (ảnh bìa hoặc ảnh thay thế, tiêu đề, nhãn trạng thái, ngày giờ và địa điểm buổi đại diện). Ô tìm kiếm (debounce 400 ms, `q`), nút lọc mở bottom sheet gồm trạng thái, từ ngày, đến ngày (gửi `DD-MM-YYYY`, kiểm tra từ ≤ đến). Kéo để làm mới, cuộn đến cuối thì tải trang tiếp, có chỉ báo tải.
-4. **Chi tiết sự kiện (UC07):** ảnh, tiêu đề, trạng thái, mô tả, người tạo (tên, email), danh sách buổi. Mỗi buổi: ngày, giờ, địa điểm, đã đăng ký/sức chứa, nhãn trạng thái, và nút theo cờ: **Đăng ký** (`can_register`) hoặc **Hủy đăng ký** (`can_cancel_registration`, có hộp thoại xác nhận). Buổi đã đăng ký hiện nhãn "Đã đăng ký". Sự kiện đã hủy có biểu ngữ rõ ràng nhưng vẫn cho hủy đăng ký nếu cờ cho phép. Chủ sự kiện thấy menu: Sửa (`can_edit`), Hủy sự kiện (`can_cancel_event`), Xóa (`can_delete`), và nút "Người đăng ký" ở từng buổi.
-5. **Đăng ký / hủy đăng ký (UC08, UC09):** `POST /schedules/{id}/registration` (đăng ký, body rỗng JSON `{}`) và `PATCH /schedules/{id}/registration` với body đúng `{"status":"da_huy_dang_ky"}`. Sau khi xong, tải lại chi tiết và làm mới danh sách "Đã đăng ký". Không cập nhật lạc quan; chờ server rồi hiển thị kết quả.
-6. **Đã đăng ký (UC10):** `GET /me/registrations`, mỗi sự kiện một thẻ, chỉ hiện các buổi đang đăng ký của tôi. Trạng thái rỗng có nút "Khám phá sự kiện".
-7. **Sự kiện của tôi (UC11):** `GET /me/events`; nút nổi "Tạo sự kiện".
-8. **Tạo / sửa sự kiện (UC12, UC13):** một form dùng chung.
+2. **Đăng nhập / Đăng ký:** kiểm tra định dạng phía app (email hợp lệ, mật khẩu không rỗng), lỗi chi tiết lấy từ server. Ẩn/hiện mật khẩu. Đăng ký thành công → Đăng nhập với email điền sẵn. Hiển thị yêu cầu mật khẩu đúng theo `RegisterRequest` của backend (đọc file này, không đoán).
+3. **Khám phá:** danh sách thẻ sự kiện (ảnh bìa hoặc ảnh thay thế, tiêu đề, nhãn trạng thái, ngày giờ và địa điểm buổi đại diện). Ô tìm kiếm (debounce 400 ms, `q`), nút lọc mở bottom sheet gồm trạng thái, từ ngày, đến ngày (gửi `DD-MM-YYYY`, kiểm tra từ ≤ đến). Kéo để làm mới, cuộn đến cuối thì tải trang tiếp, có chỉ báo tải.
+4. **Chi tiết sự kiện:** ảnh, tiêu đề, trạng thái, mô tả, người tạo (tên, email), danh sách buổi. Mỗi buổi: ngày, giờ, địa điểm, đã đăng ký/sức chứa, nhãn trạng thái, và nút theo cờ: **Đăng ký** (`can_register`) hoặc **Hủy đăng ký** (`can_cancel_registration`, có hộp thoại xác nhận). Buổi đã đăng ký hiện nhãn "Đã đăng ký". Sự kiện đã hủy có biểu ngữ rõ ràng nhưng vẫn cho hủy đăng ký nếu cờ cho phép. Chủ sự kiện thấy menu: Sửa (`can_edit`), Hủy sự kiện (`can_cancel_event`), Xóa (`can_delete`), và nút "Người đăng ký" ở từng buổi.
+5. **Đăng ký / hủy đăng ký:** `POST /schedules/{id}/registration` (đăng ký, body rỗng JSON `{}`) và `PATCH /schedules/{id}/registration` với body đúng `{"status":"da_huy_dang_ky"}`. Sau khi xong, tải lại chi tiết và làm mới danh sách "Đã đăng ký". Không cập nhật lạc quan; chờ server rồi hiển thị kết quả.
+6. **Đã đăng ký:** `GET /me/registrations`, mỗi sự kiện một thẻ, chỉ hiện các buổi đang đăng ký của tôi. Trạng thái rỗng có nút "Khám phá sự kiện".
+7. **Sự kiện của tôi:** `GET /me/events`; nút nổi "Tạo sự kiện".
+8. **Tạo / sửa sự kiện:** một form dùng chung.
    - Trường: tiêu đề (3–120), mô tả (≤3000), ảnh bìa (chọn từ thư viện, xem trước, thay, xóa; JPG/PNG/WebP ≤5 MB, kiểm tra trước khi gửi), danh sách thẻ buổi (1–30): ngày, giờ bắt đầu, giờ kết thúc, địa điểm (≤200), sức chứa (1–1000). Thêm/xóa thẻ buổi. Mỗi ngày chỉ một buổi.
    - Kiểm tra phía app chỉ để gợi ý nhanh (bắt buộc, độ dài, kết thúc sau bắt đầu, ngày không trùng, bắt đầu ở tương lai). Quyết định cuối là của server; mọi lỗi server phải hiển thị đúng ô.
    - Sửa: nạp từ `GET /events/{id}`, gửi kèm `version`. Chỉ gửi trường thay đổi. Nếu có đổi lịch thì gửi **toàn bộ** `schedules`: buổi cũ giữ `id`, buổi mới bỏ `id`, buổi đã qua/đang diễn ra gửi nguyên dữ liệu và hiển thị **chỉ đọc**, bỏ một buổi khỏi danh sách tức là yêu cầu xóa buổi (xác nhận trước; buổi còn đăng ký sẽ bị server từ chối).
    - Cách gửi: nếu không đổi ảnh dùng JSON (`POST /events` hoặc `PATCH /events/{id}`). Nếu chọn ảnh mới thì multipart: tạo bằng `POST /events`, sửa bằng `POST /events/{id}` kèm `_method=PATCH`; trường file là `image`, `schedules` là một trường văn bản chứa mảng JSON. Xóa ảnh: `remove_image:true` (JSON) hoặc `remove_image=1` (multipart). Chọn một thao tác ảnh mỗi lần gửi.
    - Thoát form khi đang có thay đổi chưa lưu thì hỏi xác nhận.
-9. **Hủy sự kiện (UC14):** hộp thoại xác nhận nêu rõ hệ quả, gửi `PATCH /events/{id}` với JSON đúng `{"status":"da_huy"}`.
+9. **Hủy sự kiện:** hộp thoại xác nhận nêu rõ hệ quả, gửi `PATCH /events/{id}` với JSON đúng `{"status":"da_huy"}`.
 10. **Xóa sự kiện:** chỉ khi `can_delete`; `DELETE /events/{id}` body rỗng; xong về "Sự kiện của tôi" và làm mới.
-11. **Người đăng ký (UC16):** `GET /schedules/{id}/registrations`, phân trang, hiện tên, email, thời điểm đăng ký, tổng số. Chỉ chủ sự kiện thấy nút vào màn này.
-12. **Hồ sơ (UC03, UC04):** xem và sửa họ tên, địa chỉ, ảnh đại diện (`avatar`, `remove_avatar`, cùng quy tắc multipart như ảnh bìa). Đăng xuất (UC17): gọi `POST /logout`, dù gọi lỗi vẫn xóa token cục bộ.
+11. **Người đăng ký:** `GET /schedules/{id}/registrations`, phân trang, hiện tên, email, thời điểm đăng ký, tổng số. Chỉ chủ sự kiện thấy nút vào màn này.
+12. **Hồ sơ:** xem và sửa họ tên, địa chỉ, ảnh đại diện (`avatar`, `remove_avatar`, cùng quy tắc multipart như ảnh bìa). Đăng xuất: gọi `POST /logout`, dù gọi lỗi vẫn xóa token cục bộ.
 
-Số hiệu UC trong file này là gần đúng. Đối chiếu với `PHAM-VI.md` của backend ở GĐ1; nếu lệch thì theo `PHAM-VI.md` và ghi vào "Quyết định phát sinh". Các màn trên phải phủ đủ UC01–UC17.
+Các màn trên phải phủ đủ UC01–UC17. Ở GĐ1, lập bảng đối chiếu màn hình ↔ UC theo `PHAM-VI.md` và đưa vào README mobile.
 
 ## 7. Quy tắc trải nghiệm
 - Mọi màn dữ liệu có đủ 3 trạng thái: đang tải (skeleton hoặc vòng quay), rỗng (có hướng dẫn), lỗi (thông báo + "Thử lại").

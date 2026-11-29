@@ -4,7 +4,8 @@
 
 ## 1. Nguồn sự thật
 - Hợp đồng API: `../backend/README.md` (hoặc repo backend `Phuoc-Link/EventHub-Backend`) và `prompt-backend.md` mục 3, 6, 8. Quy tắc nghiệp vụ ở mục 3 là chuẩn.
-- Phạm vi: chỉ UC01–UC17. Không thêm QR, thông báo đẩy, điểm rèn luyện, đồng bộ lịch.
+- Phạm vi: chỉ UC01–UC17 (số hiệu theo `PHAM-VI.md`). Không thêm QR, thông báo đẩy, điểm rèn luyện, đồng bộ lịch.
+- Đây là ứng dụng quản lý và đăng ký sự kiện nói chung: giao diện không nhắc "sinh viên" hay tên trường.
 - **Không sửa mã backend.** Nếu API khác tài liệu hoặc thiếu trường, ghi vào mục "Sai lệch API" của báo cáo và hỏi người dùng. Không tự đoán, không dựng dữ liệu giả để che lỗi.
 
 ## 2. Quy trình
@@ -15,7 +16,7 @@
 
 ## 3. Quy ước mã
 - Dart null-safety, `flutter analyze` không cảnh báo, `dart format` sạch.
-- Cấu trúc feature-first theo đặc tả. Giao diện không gọi `dio` trực tiếp; đi qua repository → provider.
+- Cấu trúc feature-first theo đặc tả (data + presentation). Giao diện không gọi `dio` trực tiếp; đi qua repository → provider. Danh sách phân trang dùng chung `paginated_notifier`, không viết lại từng màn.
 - Chuỗi hiển thị cho người dùng bằng tiếng Việt, gom vào một nơi (`core/l10n/strings.dart` hoặc tương đương). Tên biến, lớp và comment kỹ thuật bằng tiếng Anh hoặc tiếng Việt không dấu nhất quán; comment giải thích "vì sao" bằng tiếng Việt có dấu, ngắn.
 - Không hard-code địa chỉ máy chủ, token, mật khẩu. Token lưu bằng `flutter_secure_storage`.
 - Không dùng `print`; dùng `debugPrint` có điều kiện hoặc logger nhỏ, không log token và mật khẩu.
