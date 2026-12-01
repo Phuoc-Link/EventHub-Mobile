@@ -16,9 +16,12 @@ import 'package:mobile/features/events/data/models/event_detail.dart';
 import 'package:mobile/features/events/data/models/schedule_model.dart';
 import 'package:mobile/features/events/presentation/screens/event_detail_screen.dart';
 import 'package:mobile/features/registrations/data/models/registration_model.dart';
+import 'package:mobile/features/registrations/data/registration_repository.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Repository extends Mock implements EventRepository {}
+
+class _Registrations extends Mock implements RegistrationRepository {}
 
 class _SignedIn extends AuthController {
   _SignedIn(this.userId);
@@ -84,6 +87,42 @@ const _full = ScheduleModel(
   canCancelRegistration: false,
 );
 
+const _confirmedRegistration = RegistrationModel(
+  id: 92,
+  scheduleId: 13,
+  status: RegistrationStatus.active,
+  registeredAt: '01-12-2026 09:00:00',
+);
+
+const _cancelledRegistration = RegistrationModel(
+  id: 92,
+  scheduleId: 13,
+  status: RegistrationStatus.cancelled,
+  registeredAt: '01-12-2026 09:00:00',
+  cancelledAt: '01-12-2026 09:05:00',
+);
+
+ScheduleModel _bookable({
+  RegistrationModel? registration,
+  bool eventCancelled = false,
+}) {
+  final active = registration?.status == RegistrationStatus.active;
+  return ScheduleModel(
+    id: _full.id,
+    date: _full.date,
+    startTime: _full.startTime,
+    endTime: _full.endTime,
+    location: _full.location,
+    capacity: 5,
+    registeredCount: active ? 1 : 0,
+    remainingSlots: active ? 4 : 5,
+    status: eventCancelled ? ScheduleStatus.ended : ScheduleStatus.open,
+    myRegistration: registration,
+    canRegister: !active && !eventCancelled,
+    canCancelRegistration: active,
+  );
+}
+
 EventDetail _event({
   List<ScheduleModel> schedules = const [_past, _ongoing, _full],
   EventStatus status = EventStatus.closed,
@@ -113,6 +152,7 @@ Future<void> _show(
   EventRepository repository, {
   int? fromSchedule,
   int viewerId = 1,
+  RegistrationRepository? registrations,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 844);
@@ -137,6 +177,8 @@ Future<void> _show(
     ProviderScope(
       overrides: [
         eventRepositoryProvider.overrideWithValue(repository),
+        if (registrations != null)
+          registrationRepositoryProvider.overrideWithValue(registrations),
         appConfigProvider.overrideWithValue(
           AppConfig.fromBaseUrl('https://eventhub.example.test'),
         ),
@@ -273,5 +315,141 @@ void main() {
     await tester.tap(retryButton);
     await tester.pumpAndSettle();
     expect(find.text('Hội thảo thiết kế'), findsOneWidget);
+  });
+
+  testWidgets('đăng ký, xác nhận hủy và đăng ký lại cùng buổi', (tester) async {
+    final events = _Repository();
+    final registrations = _Registrations();
+    RegistrationModel? current;
+    when(() => events.detail(7)).thenAnswer(
+      (_) async => _event(
+        schedules: [
+          _ongoing,
+          _bookable(registration: current),
+        ],
+      ),
+    );
+    when(() => registrations.register(_full.id)).thenAnswer((_) async {
+      current = _confirmedRegistration;
+      return _confirmedRegistration;
+    });
+    when(() => registrations.cancel(_full.id)).thenAnswer((_) async {
+      current = _cancelledRegistration;
+      return _cancelledRegistration;
+    });
+    await _show(
+      tester,
+      events,
+      fromSchedule: _full.id,
+      registrations: registrations,
+    );
+
+    await tester.tap(
+      find.widgetWithText(FilledButton, AppStrings.registerSchedule),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Còn 4 chỗ'), findsOneWidget);
+    final cancel = find.widgetWithText(
+      OutlinedButton,
+      AppStrings.cancelRegistration,
+    );
+
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.keepRegistration));
+    await tester.pumpAndSettle();
+    verifyNever(() => registrations.cancel(_full.id));
+
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(AppStrings.registrationCancellationQuestion('06/12/2026')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.widgetWithText(FilledButton, AppStrings.cancelRegistration),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Còn 5 chỗ'), findsOneWidget);
+    expect(
+      find.text(AppStrings.registrationCancelled('06/12/2026')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.widgetWithText(FilledButton, AppStrings.registerScheduleAgain),
+    );
+    await tester.pumpAndSettle();
+    expect(cancel, findsOneWidget);
+    expect(find.text('Còn 4 chỗ'), findsOneWidget);
+    verify(() => registrations.register(_full.id)).called(2);
+    verify(() => registrations.cancel(_full.id)).called(1);
+    verify(() => events.detail(7)).called(4);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('xung đột chỗ cuối tải lại chi tiết và ẩn nút Đăng ký', (
+    tester,
+  ) async {
+    final events = _Repository();
+    final registrations = _Registrations();
+    var filledBySomeoneElse = false;
+    const warning = 'Buổi này đã đủ người đăng ký.';
+    when(() => events.detail(7)).thenAnswer(
+      (_) async =>
+          _event(schedules: [filledBySomeoneElse ? _full : _bookable()]),
+    );
+    when(() => registrations.register(_full.id)).thenAnswer((_) async {
+      filledBySomeoneElse = true;
+      throw const ApiException(
+        httpStatus: 409,
+        code: 'SCHEDULE_FULL',
+        message: warning,
+      );
+    });
+    await _show(tester, events, registrations: registrations);
+
+    final register = find.widgetWithText(
+      FilledButton,
+      AppStrings.registerSchedule,
+    );
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    expect(find.text(warning), findsOneWidget);
+    expect(find.text('Đã đầy'), findsOneWidget);
+    expect(register, findsNothing);
+    verify(() => events.detail(7)).called(2);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('sự kiện đã hủy vẫn cho hủy đăng ký khi server cho phép', (
+    tester,
+  ) async {
+    final events = _Repository();
+    when(() => events.detail(7)).thenAnswer(
+      (_) async => _event(
+        status: EventStatus.cancelled,
+        schedules: [
+          _bookable(registration: _confirmedRegistration, eventCancelled: true),
+        ],
+      ),
+    );
+    await _show(tester, events);
+
+    expect(find.text('Đã hủy'), findsNWidgets(2));
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, AppStrings.cancelRegistration),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    expect(
+      find.widgetWithText(FilledButton, AppStrings.registerSchedule),
+      findsNothing,
+    );
   });
 }

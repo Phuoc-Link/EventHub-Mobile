@@ -83,6 +83,12 @@ abstract final class AppStrings {
   static const invalidEventResponse =
       'Máy chủ trả dữ liệu sự kiện không hợp lệ.';
   static const alreadyRegistered = 'Bạn đã đăng ký';
+  static const registerSchedule = 'Đăng ký';
+  static const registerScheduleAgain = 'Đăng ký lại';
+  static const cancelRegistration = 'Hủy đăng ký';
+  static const confirmRegistrationCancellation = 'Hủy đăng ký?';
+  static const keepRegistration = 'Giữ đăng ký';
+  static const savingRegistration = 'Đang gửi yêu cầu';
 
   static String retryAfter(int seconds) => 'Thử lại sau $seconds giây';
 
@@ -90,4 +96,12 @@ abstract final class AppStrings {
       '$registered / $capacity chỗ đã đăng ký';
 
   static String remainingSeats(int count) => 'Còn $count chỗ';
+
+  static String registrationSaved(String date) => 'Đã đăng ký ngày $date.';
+
+  static String registrationCancelled(String date) =>
+      'Đã hủy đăng ký ngày $date.';
+
+  static String registrationCancellationQuestion(String date) =>
+      'Bạn muốn hủy đăng ký buổi ngày $date?';
 }

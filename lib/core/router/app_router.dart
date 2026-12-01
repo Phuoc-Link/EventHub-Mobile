@@ -9,6 +9,7 @@ import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/events/presentation/screens/event_detail_screen.dart';
 import '../../features/events/presentation/screens/explore_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/registrations/presentation/screens/my_registrations_screen.dart';
 import '../constants/app_strings.dart';
 import 'main_shell.dart';
 
@@ -51,9 +52,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/registrations',
-                builder: (_, _) => const _TabPlaceholder(
-                  icon: Icons.confirmation_number_outlined,
-                ),
+                builder: (_, _) => const MyRegistrationsScreen(),
               ),
             ],
           ),

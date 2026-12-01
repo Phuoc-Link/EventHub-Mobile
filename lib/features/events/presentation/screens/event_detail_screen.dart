@@ -4,12 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/date_formatter.dart';
+import '../../../../core/utils/toast_helper.dart';
 import '../../../../core/widgets/account_avatar.dart';
 import '../../../../core/widgets/event_cover.dart';
 import '../../../../core/widgets/read_error_view.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../registrations/presentation/providers/registration_actions_provider.dart';
+import '../../../registrations/presentation/widgets/schedule_registration_bar.dart';
 import '../../data/models/creator_model.dart';
 import '../../data/models/event_detail.dart';
 import '../../data/models/schedule_model.dart';
@@ -31,6 +35,7 @@ class EventDetailScreen extends ConsumerStatefulWidget {
 
 class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
   int? _chosenScheduleId;
+  bool _confirmingCancellation = false;
 
   @override
   void didUpdateWidget(EventDetailScreen oldWidget) {
@@ -41,9 +46,9 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     }
   }
 
-  void _goBack({bool refreshExplore = false}) {
+  void _goBack({bool refreshList = false}) {
     if (context.canPop()) {
-      context.pop(refreshExplore);
+      context.pop(refreshList);
     } else {
       context.go('/explore');
     }
@@ -59,13 +64,92 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
         event.schedules.firstOrNull;
   }
 
+  Future<void> _cancelRegistration(ScheduleModel schedule) async {
+    if (_confirmingCancellation) return;
+    _confirmingCancellation = true;
+    final date = DateFormatter.displayDate(
+      DateFormatter.parseApiDate(schedule.date),
+    );
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text(AppStrings.confirmRegistrationCancellation),
+          content: Text(AppStrings.registrationCancellationQuestion(date)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text(AppStrings.keepRegistration),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text(AppStrings.cancelRegistration),
+            ),
+          ],
+        ),
+      );
+      if (mounted && confirmed == true) {
+        await _writeRegistration(schedule, cancel: true);
+      }
+    } finally {
+      _confirmingCancellation = false;
+    }
+  }
+
+  Future<void> _writeRegistration(
+    ScheduleModel schedule, {
+    required bool cancel,
+  }) async {
+    final actions = ref.read(
+      registrationActionsProvider(widget.eventId).notifier,
+    );
+    try {
+      final registration = await (cancel
+          ? actions.cancel(schedule.id)
+          : actions.register(schedule.id));
+      if (!mounted || registration == null) return;
+
+      final date = DateFormatter.displayDate(
+        DateFormatter.parseApiDate(schedule.date),
+      );
+      ToastHelper.show(
+        context,
+        cancel
+            ? AppStrings.registrationCancelled(date)
+            : AppStrings.registrationSaved(date),
+        type: ToastType.success,
+      );
+    } on ApiException catch (error) {
+      // Hết phiên đăng nhập được interceptor xử lý và báo ở màn Đăng nhập.
+      if (!mounted || error.httpStatus == 401) return;
+      ToastHelper.show(
+        context,
+        error.message,
+        type: error.httpStatus == 409 || error.httpStatus == 429
+            ? ToastType.warning
+            : ToastType.error,
+      );
+    } on NetworkException catch (error) {
+      if (mounted) {
+        ToastHelper.show(context, error.message, type: ToastType.error);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = eventDetailProvider(widget.eventId);
     final result = ref.watch(provider);
     final viewerId = ref.watch(authProvider.select((auth) => auth.user?.id));
-    final event = result.asData?.value;
+    final event = result.hasError ? null : result.value;
     final selected = event == null ? null : _selectedSchedule(event);
+    final actions =
+        event != null &&
+            selected != null &&
+            viewerId != null &&
+            viewerId != event.creator.id
+        ? ref.watch(registrationActionsProvider(widget.eventId))
+        : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -75,7 +159,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
       body: result.when(
         data: (event) => _EventContent(
           event: event,
-          selected: selected,
+          selected: _selectedSchedule(event),
           onSelect: (id) => setState(() => _chosenScheduleId = id),
         ),
         error: (error, _) => Center(
@@ -83,7 +167,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
             child: ReadErrorView(
               error: error,
               onRetry: () => ref.invalidate(provider),
-              onNotFound: () => _goBack(refreshExplore: true),
+              onNotFound: () => _goBack(refreshList: true),
             ),
           ),
         ),
@@ -93,12 +177,15 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
           ),
         ),
       ),
-      bottomNavigationBar:
-          event != null &&
-              selected != null &&
-              viewerId != null &&
-              viewerId != event.creator.id
-          ? _ScheduleFooter(schedule: selected, eventStatus: event.status)
+      bottomNavigationBar: event != null && selected != null && actions != null
+          ? ScheduleRegistrationBar(
+              schedule: selected,
+              eventStatus: event.status,
+              isSubmitting: actions.isSubmitting || result.isLoading,
+              retryAfterSeconds: actions.retryAfterSeconds,
+              onRegister: () => _writeRegistration(selected, cancel: false),
+              onCancel: () => _cancelRegistration(selected),
+            )
           : null,
     );
   }
@@ -344,73 +431,6 @@ class _OrganizerCard extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ScheduleFooter extends StatelessWidget {
-  const _ScheduleFooter({required this.schedule, required this.eventStatus});
-
-  final ScheduleModel schedule;
-  final EventStatus eventStatus;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final status = switch (schedule.status) {
-      _ when eventStatus == EventStatus.cancelled =>
-        EventStatus.cancelled.label,
-      ScheduleStatus.open => AppStrings.remainingSeats(schedule.remainingSlots),
-      _ => schedule.status.label,
-    };
-    final registrationNotice =
-        schedule.myRegistration?.status == RegistrationStatus.active
-        ? schedule.canCancelRegistration
-              ? RegistrationStatus.active.label
-              : AppStrings.alreadyRegistered
-        : null;
-
-    return Material(
-      color: colors.surface,
-      child: SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: colors.outlineVariant)),
-          ),
-          child: Row(
-            spacing: 12,
-            children: [
-              Icon(Icons.event_outlined, color: colors.primary, size: 20),
-              Expanded(
-                child: Text(
-                  DateFormatter.displayDate(
-                    DateFormatter.parseApiDate(schedule.date),
-                  ),
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      status,
-                      textAlign: TextAlign.end,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    if (registrationNotice != null)
-                      Text(registrationNotice, textAlign: TextAlign.end),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

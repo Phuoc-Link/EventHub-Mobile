@@ -1,6 +1,6 @@
 # EventHub — Flutter Android
 
-Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. App hiện có luồng tài khoản, Khám phá và Chi tiết sự kiện. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
+Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. App hiện có luồng tài khoản, Khám phá, Chi tiết sự kiện và đăng ký theo buổi. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
 
 ## Chạy trên Android
 
@@ -52,6 +52,19 @@ APK debug ở `build/app/outputs/flutter-apk/app-debug.apk`. Đặt URL thật c
 
 Khi cần làm mới các mốc giờ của dữ liệu mẫu, chạy `php artisan migrate:fresh --seed` trên CSDL demo riêng có thể đặt lại. Lệnh xóa toàn bộ bảng của CSDL đã cấu hình.
 
+## Thử đăng ký buổi
+
+1. Đăng nhập bằng `user1@eventhub.test`, mở một sự kiện còn chỗ và chọn ngày trong **Lịch trình**. Bấm **Đăng ký**, rồi vào tab **Đã đăng ký** để xem ngày vừa chọn.
+2. Từ Chi tiết, bấm **Hủy đăng ký** và kiểm tra ngày hiển thị trong hộp thoại. Sau khi xác nhận, tab **Đã đăng ký** bỏ ngày đó. Nếu sự kiện còn ngày khác đã đăng ký, thẻ sự kiện vẫn xuất hiện.
+3. Mở lại ngày vừa hủy. Nếu server cho đăng ký và buổi còn chỗ, bấm **Đăng ký lại**.
+4. Trong dữ liệu demo mới, mở *Thực hành Thiết kế API* bằng `user1@eventhub.test`. Buổi đã đủ chỗ hiển thị **Đã đầy**. Để tái hiện lỗi tranh chỗ cuối trên app, làm theo [mục 10 của đặc tả](prompt-mobile.md#10-kịch-bản-demo-nghiệm-thu-cuối).
+
+| API | Yêu cầu |
+|---|---|
+| `POST /schedules/{id}/registration` | Body rỗng. Server trả `201` khi đăng ký mới, `200` khi đăng ký lại hoặc yêu cầu đã được xử lý. |
+| `PATCH /schedules/{id}/registration` | JSON đúng `{"status":"da_huy_dang_ky"}`. |
+| `GET /me/registrations?page=1` | Phân trang theo sự kiện. Mỗi thẻ chỉ hiện các buổi còn đăng ký, kể cả buổi đã kết thúc hoặc sự kiện đã hủy. |
+
 ## Đối chiếu màn hình với UC01–UC17
 
 Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chiếu-chức-năng-uc01uc17). Mốc ở cột cuối là giai đoạn thực hiện.
@@ -86,7 +99,9 @@ Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chi
 | 1 | Nút `+` hiển thị ở giữa thanh điều hướng và ở trạng thái vô hiệu hóa. | Form tạo sự kiện thuộc Giai đoạn 4. |
 | 2 | Đổi tiêu chí tìm, lọc hoặc làm mới luôn bắt đầu lại từ trang đầu. Xóa bộ lọc giữ từ khóa đang nhập. | Giữ kết quả đúng với tiêu chí hiện tại và tránh nối nhầm dữ liệu của truy vấn cũ. |
 | 2 | Chọn ngày gợi ý từ thẻ Khám phá khi ngày còn trong lịch. Nếu không, chọn buổi đầu tiên chưa kết thúc theo thứ tự server trả về. | Màn chi tiết khớp với buổi người dùng vừa xem trên thẻ. |
+| 3 | Khóa thao tác đăng ký của sự kiện đang gửi cho đến khi tải lại chi tiết. Làm mới Khám phá với bộ lọc hiện tại và làm mới Đã đăng ký. | Số chỗ và nút thao tác phản ánh dữ liệu mới từ server, kể cả khi người dùng khác vừa lấy chỗ cuối. |
+| 3 | Mở Chi tiết từ Đã đăng ký sẽ chọn sẵn buổi đầu tiên API trả về trong thẻ. | Đưa người dùng đến một buổi mình đã đăng ký. |
 
 ## Sai lệch API
 
-Chưa phát hiện sai lệch khi đối chiếu tài liệu backend cho luồng tài khoản, danh sách Khám phá và Chi tiết sự kiện.
+Chưa phát hiện sai lệch khi đối chiếu tài liệu backend cho luồng tài khoản, Khám phá, Chi tiết sự kiện và đăng ký theo buổi.

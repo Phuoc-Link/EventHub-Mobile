@@ -61,8 +61,11 @@ abstract class PaginatedNotifier<T, F> extends Notifier<PaginatedState<T, F>> {
     await _loadFirst(filters, keepItems: false);
   }
 
-  Future<void> refresh() async {
-    if (!ref.mounted || state.isLoading || state.isRefreshing) return;
+  Future<void> refresh({bool supersede = false}) async {
+    if (!ref.mounted ||
+        (!supersede && (state.isLoading || state.isRefreshing))) {
+      return;
+    }
     await _loadFirst(state.filters, keepItems: true);
   }
 
