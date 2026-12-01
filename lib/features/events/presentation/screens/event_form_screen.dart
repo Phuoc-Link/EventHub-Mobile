@@ -5,55 +5,173 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/constants/app_enums.dart';
 import '../../../../core/constants/app_strings.dart';
 import '../../../../core/constants/event_form_strings.dart';
+import '../../../../core/constants/event_owner_strings.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/toast_helper.dart';
+import '../../../../core/widgets/read_error_view.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/create_event_input.dart';
+import '../../data/models/event_detail.dart';
 import '../../data/models/event_image.dart';
+import '../../data/models/schedule_model.dart';
+import '../../data/models/update_event_input.dart';
+import '../providers/event_detail_provider.dart';
 import '../providers/event_form_provider.dart';
 import '../providers/my_events_provider.dart';
 import '../widgets/image_picker_field.dart';
 import '../widgets/schedule_form_tile.dart';
 import 'my_events_screen.dart';
 
-class EventFormScreen extends ConsumerStatefulWidget {
-  const EventFormScreen({super.key, this.now, this.pickCover});
+class EventFormScreen extends ConsumerWidget {
+  const EventFormScreen({super.key, this.eventId, this.now, this.pickCover});
 
+  final int? eventId;
   final DateTime Function()? now;
   final Future<XFile?> Function()? pickCover;
 
   @override
-  ConsumerState<EventFormScreen> createState() => _EventFormScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = eventId;
+    if (id == null) return _EventForm(now: now, pickCover: pickCover);
+
+    final provider = eventEditDetailProvider(id);
+    final result = ref.watch(provider);
+    final ownerId = ref.watch(
+      authProvider.select((session) => session.user?.id),
+    );
+    final event = result.hasError ? null : result.value;
+    if (event != null && event.canEdit && event.creator.id == ownerId) {
+      return _EventForm(
+        key: ValueKey(id),
+        initialEvent: event,
+        now: now,
+        pickCover: pickCover,
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        leading: BackButton(
+          onPressed: () {
+            if (event != null) ref.invalidate(eventDetailProvider(id));
+            _backToDetail(context, id);
+          },
+        ),
+        title: const Text(EventOwnerStrings.edit),
+      ),
+      body: Center(
+        child: result.when(
+          data: (_) => const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              EventFormStrings.editUnavailable,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          loading: () => const CircularProgressIndicator(),
+          error: (error, _) => ReadErrorView(
+            error: error,
+            onRetry: () => ref.invalidate(provider),
+            onNotFound: () => _backToDetail(context, id),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _EventFormScreenState extends ConsumerState<EventFormScreen> {
+void _backToDetail(BuildContext context, int eventId) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go('/events/$eventId');
+  }
+}
+
+class _EventForm extends ConsumerStatefulWidget {
+  const _EventForm({super.key, this.initialEvent, this.now, this.pickCover});
+
+  final EventDetail? initialEvent;
+  final DateTime Function()? now;
+  final Future<XFile?> Function()? pickCover;
+
+  @override
+  ConsumerState<_EventForm> createState() => _EventFormScreenState();
+}
+
+class _EventFormScreenState extends ConsumerState<_EventForm> {
   static final _scheduleField = RegExp(
-    r'^schedules\.(\d+)(?:\.(date|start_time|end_time|location|capacity))?$',
+    r'^schedules\.(\d+)(?:\.(id|date|start_time|end_time|location|capacity))?$',
   );
 
   final _schedules = [_ScheduleDraft()];
   final _errors = <String, String>{};
-  final _coverField = GlobalKey();
-  final _titleField = GlobalKey();
-  final _descriptionField = GlobalKey();
+  var _coverField = GlobalKey();
+  var _titleField = GlobalKey();
+  var _descriptionField = GlobalKey();
   final _scheduleHeading = GlobalKey();
+  EventDetail? _original;
   String _title = '';
   String _description = '';
   EventImage? _cover;
+  bool _removeImage = false;
   bool _pickingCover = false;
   bool _confirmingExit = false;
+  bool _reloading = false;
+  String? _versionConflict;
 
   int? get _ownerId => ref.read(authProvider).user?.id;
 
-  bool get _hasChanges =>
-      _title.isNotEmpty ||
-      _description.isNotEmpty ||
-      _cover != null ||
-      _schedules.length > 1 ||
-      _schedules.single.hasChanges;
+  bool get _hasChanges {
+    final original = _original;
+    if (original == null) {
+      return _title.isNotEmpty ||
+          _description.isNotEmpty ||
+          _cover != null ||
+          _schedules.length > 1 ||
+          _schedules.single.hasChanges;
+    }
+    return _title.trim() != original.title ||
+        _description.trim() != original.description ||
+        _cover != null ||
+        _removeImage ||
+        _schedulesChanged(original);
+  }
+
+  bool _schedulesChanged(EventDetail original) =>
+      _schedules.length != original.schedules.length ||
+      _schedules.indexed.any(
+        (item) =>
+            item.$2.source?.id != original.schedules[item.$1].id ||
+            item.$2.hasChanges,
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialEvent case final event?) _replaceDraft(event);
+  }
+
+  void _replaceDraft(EventDetail event) {
+    _original = event;
+    _title = event.title;
+    _description = event.description;
+    _cover = null;
+    _removeImage = false;
+    _versionConflict = null;
+    _pickingCover = false;
+    _schedules
+      ..clear()
+      ..addAll(event.schedules.map(_ScheduleDraft.fromExisting));
+    _errors.clear();
+    // Tạo lại ô nhập để dữ liệu mới thay thế chữ đang giữ trong TextFormField.
+    _coverField = GlobalKey();
+    _titleField = GlobalKey();
+    _descriptionField = GlobalKey();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +179,10 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       authProvider.select((session) => session.user?.id),
     );
     final submit = ref.watch(eventFormProvider(ownerId));
-    final editing = !submit.isSubmitting;
+    final busy = submit.isSubmitting || _reloading;
+    final editing = !busy;
+    final original = _original;
+    final conflicted = _versionConflict != null;
 
     return PopScope(
       canPop: !_hasChanges && editing,
@@ -75,7 +196,9 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: editing ? _exit : null,
           ),
-          title: const Text(AppStrings.createEvent),
+          title: Text(
+            original == null ? AppStrings.createEvent : EventOwnerStrings.edit,
+          ),
         ),
         body: SafeArea(
           top: false,
@@ -88,17 +211,23 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                 ImagePickerField(
                   key: _coverField,
                   image: _cover,
-                  error: _errors['image'],
+                  existingUrl: _removeImage ? null : original?.imageUrl,
+                  error: _errors['image'] ?? _errors['remove_image'],
                   enabled: editing,
                   pickImage: widget.pickCover,
                   onPickingChanged: (value) =>
                       setState(() => _pickingCover = value),
-                  onChanged: (image) => _change('image', () => _cover = image),
+                  onChanged: (image) => _change('image', () {
+                    _cover = image;
+                    _removeImage = image == null && original?.imageUrl != null;
+                    _errors.remove('remove_image');
+                  }),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   key: _titleField,
                   enabled: editing,
+                  initialValue: _title,
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                     labelText: EventFormStrings.title,
@@ -111,6 +240,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                 TextFormField(
                   key: _descriptionField,
                   enabled: editing,
+                  initialValue: _description,
                   minLines: 3,
                   maxLines: 6,
                   decoration: InputDecoration(
@@ -156,10 +286,15 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed:
-                      editing && !_pickingCover && submit.retryAfterSeconds == 0
-                      ? _submit
+                      editing &&
+                          !_pickingCover &&
+                          submit.retryAfterSeconds == 0 &&
+                          (original == null || _hasChanges || conflicted)
+                      ? conflicted
+                            ? () => _showVersionConflict(_versionConflict!)
+                            : _submit
                       : null,
-                  child: submit.isSubmitting
+                  child: busy
                       ? const SizedBox.square(
                           dimension: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
@@ -167,7 +302,11 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                       : Text(
                           submit.retryAfterSeconds > 0
                               ? AppStrings.retryAfter(submit.retryAfterSeconds)
-                              : AppStrings.createEvent,
+                              : conflicted
+                              ? EventFormStrings.reloadLatest
+                              : original == null
+                              ? AppStrings.createEvent
+                              : EventFormStrings.saveChanges,
                         ),
                 ),
               ],
@@ -194,10 +333,11 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
         endTime: schedule.end,
         location: schedule.location,
         capacity: schedule.capacity,
-        enabled: editing,
+        enabled: editing && !schedule.readOnly,
+        readOnly: schedule.readOnly,
         now: widget.now,
         errors: {
-          '': ?_errors[key],
+          '': ?(_errors[key] ?? _errors['$key.id']),
           for (final entry in _errors.entries)
             if (entry.key.startsWith('$key.'))
               entry.key.substring(key.length + 1): entry.value,
@@ -220,7 +360,10 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
             _change('$key.location', () => schedule.location = value),
         onCapacityChanged: (value) =>
             _change('$key.capacity', () => schedule.capacity = value),
-        onRemove: _schedules.length > 1
+        onRemove:
+            _schedules.length > 1 &&
+                !schedule.readOnly &&
+                (schedule.source?.registeredCount ?? 0) == 0
             ? () => _removeSchedule(schedule)
             : null,
       ),
@@ -253,20 +396,26 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   }
 
   Future<void> _exit() async {
-    if (_confirmingExit || ref.read(eventFormProvider(_ownerId)).isSubmitting) {
+    if (_confirmingExit ||
+        _reloading ||
+        ref.read(eventFormProvider(_ownerId)).isSubmitting) {
       return;
     }
     if (_hasChanges) {
       _confirmingExit = true;
       final discard = await _confirm(
-        title: EventFormStrings.discardedTitle,
+        title: _original == null
+            ? EventFormStrings.discardedTitle
+            : EventFormStrings.discardEditTitle,
         message: EventFormStrings.discardedMessage,
         action: EventFormStrings.discard,
       );
       _confirmingExit = false;
       if (!mounted || !discard) return;
     }
-    if (context.canPop()) {
+    if (_original case final event?) {
+      _backToDetail(context, event.id);
+    } else if (context.canPop()) {
       context.pop();
     } else {
       context.go('/manage');
@@ -299,10 +448,14 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
   }
 
   Future<void> _submit() async {
+    if (_original != null && !_hasChanges) return;
+
     FocusScope.of(context).unfocus();
     final title = _title.trim();
     final description = _description.trim();
     final now = (widget.now ?? DateTime.now)().toUtc();
+    final original = _original;
+    final schedulesChanged = original == null || _schedulesChanged(original);
     final dates = <String>{};
     final errors = <String, String>{
       if (title.runes.length < 3 || title.runes.length > 120)
@@ -311,11 +464,15 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
         'description': EventFormStrings.descriptionRequired
       else if (description.runes.length > 3000)
         'description': EventFormStrings.descriptionLength,
+      if (schedulesChanged && (_schedules.isEmpty || _schedules.length > 30))
+        'schedules': EventFormStrings.scheduleCount,
     };
-    for (final (index, schedule) in _schedules.indexed) {
-      final fields = schedule.validate(now, dates);
-      for (final entry in fields.entries) {
-        errors['schedules.$index.${entry.key}'] = entry.value;
+    if (schedulesChanged) {
+      for (final (index, schedule) in _schedules.indexed) {
+        final fields = schedule.validate(now, dates);
+        for (final entry in fields.entries) {
+          errors['schedules.$index.${entry.key}'] = entry.value;
+        }
       }
     }
     setState(
@@ -328,30 +485,69 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
       return;
     }
 
-    final input = CreateEventInput(
-      title: title,
-      description: description,
-      cover: _cover,
-      schedules: _schedules.map((schedule) => schedule.toInput()).toList(),
-    );
+    final writer = ref.read(eventFormProvider(_ownerId).notifier);
     try {
-      final event = await ref
-          .read(eventFormProvider(_ownerId).notifier)
-          .create(input);
+      final event = original == null
+          ? await writer.create(
+              CreateEventInput(
+                title: title,
+                description: description,
+                cover: _cover,
+                schedules: _schedules
+                    .map((schedule) => schedule.toInput())
+                    .toList(),
+              ),
+            )
+          : await writer.update(
+              original.id,
+              UpdateEventInput(
+                version: original.version,
+                title: title == original.title ? null : title,
+                description: description == original.description
+                    ? null
+                    : description,
+                cover: _cover,
+                removeImage: _removeImage,
+                schedules: schedulesChanged
+                    ? [
+                        for (final schedule in _schedules)
+                          UpdateScheduleInput(
+                            id: schedule.source?.id,
+                            values: schedule.toInput(),
+                          ),
+                      ]
+                    : null,
+              ),
+            );
       if (!mounted || event == null) return;
       ToastHelper.show(
         context,
-        EventFormStrings.created,
+        original == null ? EventFormStrings.created : EventFormStrings.saved,
         type: ToastType.success,
       );
-      context.go('/manage');
-    } on NetworkException {
-      if (mounted) await _showUncertainOutcome();
+      if (original == null) {
+        context.go('/manage');
+      } else {
+        _backToDetail(context, original.id);
+      }
+    } on NetworkException catch (error) {
+      if (!mounted) return;
+      if (original == null) {
+        await _showUncertainOutcome();
+      } else {
+        ToastHelper.show(context, error.message, type: ToastType.error);
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
-      if (error.httpStatus == 0 ||
-          error.httpStatus >= 500 ||
-          error.code == 'INVALID_RESPONSE') {
+      if (original != null && error.httpStatus == 409) {
+        await _handleEditConflict(error);
+      } else if (original != null && error.httpStatus == 404) {
+        ref.invalidate(eventDetailProvider(original.id));
+        _backToDetail(context, original.id);
+      } else if (original == null &&
+          (error.httpStatus == 0 ||
+              error.httpStatus >= 500 ||
+              error.code == 'INVALID_RESPONSE')) {
         await _showUncertainOutcome();
       } else if (error.httpStatus == 422 && error.fieldErrors.isNotEmpty) {
         String? unmappedError;
@@ -365,6 +561,7 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
                   'title',
                   'description',
                   'image',
+                  'remove_image',
                   'schedules',
                 }.contains(key) ||
                 (index != null && index < _schedules.length)) {
@@ -384,12 +581,171 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
     }
   }
 
+  Future<void> _handleEditConflict(ApiException error) async {
+    switch (error.code) {
+      case 'EVENT_VERSION_CONFLICT':
+        await _showVersionConflict(error.message);
+      case 'EVENT_CANCELLED':
+      case 'EVENT_LOCKED':
+        final id = _original!.id;
+        ref.invalidate(eventDetailProvider(id));
+        await _showClosedEdit(error.message);
+      case 'SCHEDULE_NOT_EDITABLE':
+      case 'SCHEDULE_ALREADY_STARTED':
+        ToastHelper.show(context, error.message, type: ToastType.warning);
+        await _reloadEdit(discardDraft: false);
+      case 'CAPACITY_BELOW_ACTIVE_REGISTRATIONS':
+        final reduced = _schedules.indexed.where((row) {
+          final schedule = row.$2;
+          final original = schedule.source;
+          final capacity = schedule.parsedCapacity;
+          return original != null &&
+              capacity != null &&
+              capacity < original.capacity;
+        }).toList();
+        if (reduced.length == 1) {
+          setState(
+            () => _errors['schedules.${reduced.single.$1}.capacity'] =
+                error.message,
+          );
+          _showFirstFieldError();
+        } else {
+          ToastHelper.show(context, error.message, type: ToastType.warning);
+        }
+      case 'SCHEDULE_HAS_ACTIVE_REGISTRATIONS':
+        final remainingIds = _schedules
+            .map((schedule) => schedule.source?.id)
+            .toSet();
+        final removed = _original!.schedules
+            .where((schedule) => !remainingIds.contains(schedule.id))
+            .toList();
+        if (removed.length == 1) {
+          setState(() => _errors['schedules'] = error.message);
+          await _reloadEdit(
+            discardDraft: false,
+            rejectedRemoval: (
+              scheduleId: removed.single.id,
+              message: error.message,
+            ),
+          );
+        } else {
+          ToastHelper.show(context, error.message, type: ToastType.warning);
+        }
+      default:
+        ToastHelper.show(context, error.message, type: ToastType.warning);
+    }
+  }
+
+  Future<void> _showVersionConflict(String message) async {
+    setState(() => _versionConflict = message);
+    final requested = await _confirm(
+      title: EventFormStrings.versionConflict,
+      message: '$message\n\n${EventFormStrings.reloadDiscardsDraft}',
+      action: EventFormStrings.reloadLatest,
+    );
+    if (mounted && requested) await _reloadEdit(discardDraft: true);
+  }
+
+  Future<void> _showClosedEdit(String message) async {
+    final id = _original!.id;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(EventFormStrings.locked),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text(EventFormStrings.backToDetail),
+          ),
+        ],
+      ),
+    );
+    if (mounted) _backToDetail(context, id);
+  }
+
+  Future<void> _reloadEdit({
+    required bool discardDraft,
+    ({int scheduleId, String message})? rejectedRemoval,
+  }) async {
+    if (_reloading) return;
+    final original = _original!;
+    final writer = ref.read(eventFormProvider(_ownerId).notifier);
+    setState(() => _reloading = true);
+    final EventDetail latest;
+    try {
+      latest = await writer.refreshDetail(original.id);
+    } on ApiException catch (error) {
+      if (!mounted || error.httpStatus == 401) return;
+      if (error.httpStatus == 404) {
+        _backToDetail(context, original.id);
+      } else {
+        ToastHelper.show(context, error.message, type: ToastType.error);
+      }
+      return;
+    } on NetworkException catch (error) {
+      if (mounted) {
+        ToastHelper.show(context, error.message, type: ToastType.error);
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _reloading = false);
+    }
+    if (!mounted) return;
+
+    if (!latest.canEdit || latest.creator.id != _ownerId) {
+      await _showClosedEdit(EventFormStrings.editUnavailable);
+    } else if (discardDraft) {
+      setState(() => _replaceDraft(latest));
+    } else if (latest.version != original.version) {
+      await _showVersionConflict(EventFormStrings.versionChangedWhileEditing);
+    } else {
+      _updateSchedulePermissions(latest, rejectedRemoval: rejectedRemoval);
+    }
+  }
+
+  void _updateSchedulePermissions(
+    EventDetail latest, {
+    ({int scheduleId, String message})? rejectedRemoval,
+  }) {
+    final drafts = {
+      for (final schedule in _schedules)
+        if (schedule.source case final source?) source.id: schedule,
+    };
+    final newSchedules = _schedules
+        .where((schedule) => schedule.source == null)
+        .toList();
+    setState(() {
+      _original = latest;
+      _schedules.clear();
+      // Dùng dữ liệu mới nhất cho buổi vừa bị khóa hoặc bị từ chối xóa.
+      for (final schedule in latest.schedules) {
+        if (_ScheduleDraft.isReadOnly(schedule) ||
+            schedule.id == rejectedRemoval?.scheduleId) {
+          _schedules.add(_ScheduleDraft.fromExisting(schedule));
+        } else if (drafts[schedule.id] case final draft?) {
+          _schedules.add(draft..source = schedule);
+        }
+      }
+      _schedules.addAll(newSchedules);
+      _errors.clear();
+      if (rejectedRemoval != null) {
+        final index = _schedules.indexWhere(
+          (item) => item.source?.id == rejectedRemoval.scheduleId,
+        );
+        if (index >= 0) _errors['schedules.$index'] = rejectedRemoval.message;
+      }
+    });
+    _showFirstFieldError();
+  }
+
   void _showFirstFieldError() {
     if (_errors.isEmpty) return;
     final field = _errors.keys.first;
     final schedule = _scheduleField.firstMatch(field);
     final anchor = switch (field) {
-      'image' => _coverField,
+      'image' || 'remove_image' => _coverField,
       'title' => _titleField,
       'description' => _descriptionField,
       _ =>
@@ -448,24 +804,59 @@ class _EventFormScreenState extends ConsumerState<EventFormScreen> {
 }
 
 class _ScheduleDraft {
+  _ScheduleDraft();
+
+  _ScheduleDraft.fromExisting(ScheduleModel schedule)
+    : source = schedule,
+      date = DateFormatter.parseApiDate(schedule.date),
+      start = TimeOfDay.fromDateTime(
+        DateFormatter.parseApiTime(schedule.startTime),
+      ),
+      end = TimeOfDay.fromDateTime(
+        DateFormatter.parseApiTime(schedule.endTime),
+      ),
+      location = schedule.location,
+      capacity = schedule.capacity.toString();
+
   final anchor = GlobalKey();
+  ScheduleModel? source;
   DateTime? date;
   TimeOfDay? start;
   TimeOfDay? end;
   String location = '';
   String capacity = '';
 
-  bool get hasChanges =>
-      date != null ||
-      start != null ||
-      end != null ||
-      location.isNotEmpty ||
-      capacity.isNotEmpty;
+  bool get hasChanges {
+    final original = source;
+    if (original == null) {
+      return date != null ||
+          start != null ||
+          end != null ||
+          location.isNotEmpty ||
+          capacity.isNotEmpty;
+    }
+    return date == null ||
+        DateFormatter.formatApiDate(date!) != original.date ||
+        start == null ||
+        _apiTime(start!, original.startTime) != original.startTime ||
+        end == null ||
+        _apiTime(end!, original.endTime) != original.endTime ||
+        location.trim() != original.location.trim() ||
+        parsedCapacity != original.capacity;
+  }
+
+  bool get readOnly => source != null && isReadOnly(source!);
+
+  static bool isReadOnly(ScheduleModel schedule) =>
+      schedule.status != ScheduleStatus.open &&
+      schedule.status != ScheduleStatus.full;
 
   int? get parsedCapacity => int.tryParse(capacity.trim(), radix: 10);
 
   Map<String, String> validate(DateTime now, Set<String> dates) {
     final errors = <String, String>{};
+    // Buổi giữ nguyên có thể đã bắt đầu sau khi mở form. Server sẽ xét trạng thái lúc lưu.
+    final validateTiming = !readOnly && (source == null || hasChanges);
     final vietnamNow = now.add(DateFormatter.vietnamOffset);
     final today = DateTime.utc(
       vietnamNow.year,
@@ -479,29 +870,36 @@ class _ScheduleDraft {
     } else {
       final vietnamDay = DateTime.utc(day.year, day.month, day.day);
       apiDate = DateFormatter.formatApiDate(vietnamDay);
-      if (vietnamDay.isBefore(today)) {
+      if (validateTiming && vietnamDay.isBefore(today)) {
         errors['date'] = EventFormStrings.dateInPast;
       } else if (!dates.add(apiDate)) {
         errors['date'] = EventFormStrings.dateRepeated;
       }
     }
 
+    if (readOnly) return errors;
+
     final from = start;
     final to = end;
     if (from == null) {
       errors['start_time'] = EventFormStrings.startRequired;
-    } else if (apiDate != null && !errors.containsKey('date')) {
+    } else if (apiDate != null &&
+        !errors.containsKey('date') &&
+        validateTiming) {
       // Dữ liệu nhập là giờ Việt Nam, nên đổi sang UTC trước khi so với đồng hồ.
       if (!DateFormatter.scheduleStartUtc(
         apiDate,
-        _apiTime(from),
+        _apiTime(from, source?.startTime),
       ).isAfter(now)) {
         errors['start_time'] = EventFormStrings.startInPast;
       }
     }
     if (to == null) {
       errors['end_time'] = EventFormStrings.endRequired;
-    } else if (from != null && !to.isAfter(from)) {
+    } else if (from != null &&
+        !DateFormatter.parseApiTime(_apiTime(to, source?.endTime)).isAfter(
+          DateFormatter.parseApiTime(_apiTime(from, source?.startTime)),
+        )) {
       errors['end_time'] = EventFormStrings.endTooEarly;
     }
 
@@ -518,15 +916,36 @@ class _ScheduleDraft {
     return errors;
   }
 
-  CreateScheduleInput toInput() => CreateScheduleInput(
-    date: DateFormatter.formatApiDate(date!),
-    startTime: _apiTime(start!),
-    endTime: _apiTime(end!),
-    location: location.trim(),
-    capacity: parsedCapacity!,
-  );
+  CreateScheduleInput toInput() {
+    final original = source;
+    // Dữ liệu cũ có thể có giây khác 00 hoặc địa điểm đã lưu nguyên văn.
+    if (original != null && readOnly) {
+      return CreateScheduleInput(
+        date: original.date,
+        startTime: original.startTime,
+        endTime: original.endTime,
+        location: original.location,
+        capacity: original.capacity,
+      );
+    }
+    return CreateScheduleInput(
+      date: DateFormatter.formatApiDate(date!),
+      startTime: _apiTime(start!, original?.startTime),
+      endTime: _apiTime(end!, original?.endTime),
+      location: original != null && location.trim() == original.location.trim()
+          ? original.location
+          : location.trim(),
+      capacity: parsedCapacity!,
+    );
+  }
 
-  static String _apiTime(TimeOfDay time) => DateFormatter.formatApiTime(
-    DateTime.utc(2000, 1, 1, time.hour, time.minute),
-  );
+  static String _apiTime(TimeOfDay time, String? original) {
+    if (original != null &&
+        time == TimeOfDay.fromDateTime(DateFormatter.parseApiTime(original))) {
+      return original;
+    }
+    return DateFormatter.formatApiTime(
+      DateTime.utc(2000, 1, 1, time.hour, time.minute),
+    );
+  }
 }

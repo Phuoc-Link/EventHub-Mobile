@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/event_form_field_strings.dart';
+import '../../../../core/constants/event_form_strings.dart';
 import '../../../../core/utils/date_formatter.dart';
 
 class ScheduleFormTile extends StatelessWidget {
@@ -19,6 +20,7 @@ class ScheduleFormTile extends StatelessWidget {
     this.onRemove,
     this.errors = const {},
     this.enabled = true,
+    this.readOnly = false,
     this.now,
   });
 
@@ -35,6 +37,7 @@ class ScheduleFormTile extends StatelessWidget {
   final VoidCallback? onRemove;
   final Map<String, String> errors;
   final bool enabled;
+  final bool readOnly;
   final DateTime Function()? now;
 
   DateTime _vietnamNow() =>
@@ -92,6 +95,13 @@ class ScheduleFormTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (readOnly) ...[
+              Text(
+                EventFormStrings.readOnly,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+            ],
             if (errors[''] case final error?) ...[
               Text(
                 error,

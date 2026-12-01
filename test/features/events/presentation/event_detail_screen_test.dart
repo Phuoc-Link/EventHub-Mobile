@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile/core/config/app_config.dart';
 import 'package:mobile/core/constants/app_enums.dart';
 import 'package:mobile/core/constants/app_strings.dart';
+import 'package:mobile/core/constants/event_owner_strings.dart';
+import 'package:mobile/core/constants/participant_strings.dart';
 import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/features/auth/data/models/user_model.dart';
@@ -126,6 +128,9 @@ ScheduleModel _bookable({
 EventDetail _event({
   List<ScheduleModel> schedules = const [_past, _ongoing, _full],
   EventStatus status = EventStatus.closed,
+  bool canEdit = false,
+  bool canCancelEvent = false,
+  bool canDelete = false,
 }) {
   return EventDetail(
     id: 7,
@@ -141,9 +146,9 @@ EventDetail _event({
     updatedAt: '28-11-2026 14:00:00',
     version: 1,
     schedules: schedules,
-    canEdit: false,
-    canCancelEvent: false,
-    canDelete: false,
+    canEdit: canEdit,
+    canCancelEvent: canCancelEvent,
+    canDelete: canDelete,
   );
 }
 
@@ -170,6 +175,24 @@ Future<void> _show(
         builder: (_, _) =>
             EventDetailScreen(eventId: 7, initialScheduleId: fromSchedule),
       ),
+      GoRoute(
+        path: '/events/:eventId/edit',
+        builder: (_, state) =>
+            Scaffold(body: Text('Sửa #${state.pathParameters['eventId']}')),
+      ),
+      GoRoute(
+        path: '/events/:eventId/schedules/:scheduleId/participants',
+        builder: (_, state) => Scaffold(
+          body: Text(
+            '${state.pathParameters['eventId']}/'
+            '${state.pathParameters['scheduleId']}',
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/manage',
+        builder: (_, _) => const Scaffold(body: Text(AppStrings.manageEvents)),
+      ),
     ],
   );
   addTearDown(router.dispose);
@@ -194,6 +217,11 @@ Future<void> _show(
   await tester.pumpAndSettle();
 }
 
+Future<void> _showOwnerActions(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView), const Offset(0, -500));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting('vi'));
 
@@ -212,6 +240,7 @@ void main() {
     );
     expect(find.text('Phòng A'), findsOneWidget);
     expect(find.text('Đã kết thúc'), findsOneWidget);
+    expect(find.text(ParticipantStrings.title), findsNothing);
 
     await tester.tap(find.widgetWithText(ChoiceChip, '05/12'));
     await tester.pumpAndSettle();
@@ -451,5 +480,173 @@ void main() {
       find.widgetWithText(FilledButton, AppStrings.registerSchedule),
       findsNothing,
     );
+  });
+
+  testWidgets('chủ sự kiện được sửa theo cờ API khi buổi tương lai đã đầy', (
+    tester,
+  ) async {
+    final events = _Repository();
+    when(() => events.detail(7)).thenAnswer(
+      (_) async => _event(
+        schedules: [_past, _full],
+        canEdit: true,
+        canCancelEvent: true,
+      ),
+    );
+    await _show(tester, events, viewerId: 99);
+    await _showOwnerActions(tester);
+
+    final edit = find.widgetWithText(OutlinedButton, EventOwnerStrings.edit);
+    expect(edit, findsOneWidget);
+    expect(find.text(EventOwnerStrings.cancel), findsOneWidget);
+    expect(find.text(EventOwnerStrings.delete), findsNothing);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sửa #7'), findsOneWidget);
+  });
+
+  testWidgets('chủ mở danh sách đúng ngày kể cả khi sự kiện đã hủy', (
+    tester,
+  ) async {
+    final events = _Repository();
+    when(() => events.detail(7)).thenAnswer(
+      (_) async =>
+          _event(status: EventStatus.cancelled, schedules: [_past, _full]),
+    );
+    await _show(tester, events, viewerId: 99, fromSchedule: _full.id);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '04/12'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(ParticipantStrings.title));
+    await tester.pumpAndSettle();
+
+    expect(find.text('7/11'), findsOneWidget);
+  });
+
+  testWidgets('hủy sự kiện cần xác nhận và tải lại chi tiết sau thành công', (
+    tester,
+  ) async {
+    final events = _Repository();
+    var cancelled = false;
+    final cancelledEvent = _event(
+      status: EventStatus.cancelled,
+      schedules: [_past, _full],
+    );
+    when(() => events.detail(7)).thenAnswer(
+      (_) async => cancelled
+          ? cancelledEvent
+          : _event(
+              schedules: [_past, _full],
+              canCancelEvent: true,
+              canEdit: true,
+            ),
+    );
+    when(() => events.cancel(7)).thenAnswer((_) async {
+      cancelled = true;
+      return cancelledEvent;
+    });
+    await _show(tester, events, viewerId: 99);
+    await _showOwnerActions(tester);
+
+    final cancel = find.widgetWithText(
+      OutlinedButton,
+      EventOwnerStrings.cancel,
+    );
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(find.text(EventOwnerStrings.cancelDescription), findsOneWidget);
+    await tester.tap(find.text(EventOwnerStrings.keepEvent));
+    await tester.pumpAndSettle();
+    verifyNever(() => events.cancel(7));
+
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(FilledButton, EventOwnerStrings.cancel),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(EventOwnerStrings.cancelled), findsOneWidget);
+    expect(cancel, findsNothing);
+    expect(find.text(EventOwnerStrings.edit), findsNothing);
+    verify(() => events.cancel(7)).called(1);
+    verify(() => events.detail(7)).called(2);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('xung đột khi xóa ẩn nút đến khi tải lại và có quyền xóa', (
+    tester,
+  ) async {
+    final events = _Repository();
+    var canDelete = true;
+    const warning = 'Sự kiện vẫn còn người đăng ký.';
+    when(() => events.detail(7)).thenAnswer(
+      (_) async => _event(
+        status: EventStatus.cancelled,
+        schedules: [
+          ScheduleModel(
+            id: _past.id,
+            date: _past.date,
+            startTime: _past.startTime,
+            endTime: _past.endTime,
+            location: _past.location,
+            capacity: 20,
+            registeredCount: canDelete ? 0 : 1,
+            remainingSlots: canDelete ? 20 : 19,
+            status: ScheduleStatus.ended,
+            canRegister: false,
+            canCancelRegistration: false,
+          ),
+        ],
+        canDelete: canDelete,
+      ),
+    );
+    when(() => events.delete(7)).thenAnswer((_) async {
+      canDelete = false;
+      throw const ApiException(
+        httpStatus: 409,
+        code: 'EVENT_HAS_ACTIVE_REGISTRATIONS',
+        message: warning,
+      );
+    });
+    await _show(tester, events, viewerId: 99);
+    await _showOwnerActions(tester);
+
+    final delete = find.widgetWithText(
+      OutlinedButton,
+      EventOwnerStrings.delete,
+    );
+    final confirm = find.widgetWithText(FilledButton, EventOwnerStrings.delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.text(EventOwnerStrings.deleteDescription), findsOneWidget);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(find.text(warning), findsOneWidget);
+    expect(find.text('1 / 20 chỗ đã đăng ký'), findsOneWidget);
+    expect(delete, findsNothing);
+    verify(() => events.detail(7)).called(2);
+
+    canDelete = true;
+    await tester.tap(find.byTooltip(EventOwnerStrings.reloadDetails));
+    await tester.pumpAndSettle();
+    await _showOwnerActions(tester);
+    expect(delete, findsOneWidget);
+    verify(() => events.detail(7)).called(1);
+
+    when(() => events.delete(7)).thenAnswer((_) async {});
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.manageEvents), findsOneWidget);
+    expect(find.text(EventOwnerStrings.deleted), findsOneWidget);
+    verify(() => events.delete(7)).called(2);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 }

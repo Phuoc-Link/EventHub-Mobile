@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 class _MockDio extends Mock implements Dio {}
 
 const _registrationPath = '/schedules/21/registration';
+const _participantsPath = '/schedules/21/registrations';
 const _minePath = '/me/registrations';
 
 const _registration = {
@@ -184,6 +185,48 @@ void main() {
       ),
     );
   });
+
+  test(
+    'participants calls the plural schedule endpoint and decodes its page',
+    () async {
+      const query = {'page': 2};
+      when(() => dio.get<Object?>(_participantsPath, queryParameters: query))
+          .thenAnswer(
+            (_) async => _response(
+              _participantsPath,
+              200,
+              _page([
+                {
+                  'id': 801,
+                  'user': {
+                    'id': 8,
+                    'full_name': 'Nguyễn An',
+                    'email': 'an@example.test',
+                  },
+                  'registered_at': '04-12-2026 00:15:37',
+                },
+              ]),
+            ),
+          );
+
+      final page = await repository.participants(21, page: 2);
+
+      expect(page.currentPage, 2);
+      expect(page.perPage, 20);
+      expect(page.total, 47);
+      expect(page.items.single.id, 801);
+      expect(page.items.single.userId, 8);
+      expect(page.items.single.fullName, 'Nguyễn An');
+      expect(page.items.single.email, 'an@example.test');
+      expect(
+        page.items.single.registeredAt,
+        DateTime.utc(2026, 12, 3, 17, 15, 37),
+      );
+      verify(() => dio.get<Object?>(_participantsPath, queryParameters: query))
+          .called(1);
+      verifyNoMoreInteractions(dio);
+    },
+  );
 
   test(
     'reports an invalid response when the personal list omits schedules',

@@ -11,6 +11,7 @@ import '../../features/events/presentation/screens/explore_screen.dart';
 import '../../features/events/presentation/screens/my_events_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/registrations/presentation/screens/my_registrations_screen.dart';
+import '../../features/registrations/presentation/screens/schedule_participants_screen.dart';
 import 'main_shell.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -75,6 +76,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/events/new', builder: (_, _) => const EventFormScreen()),
+      GoRoute(
+        path: '/events/:eventId/edit',
+        builder: (_, route) => EventFormScreen(
+          eventId: int.tryParse(route.pathParameters['eventId'] ?? '') ?? 0,
+        ),
+      ),
+      GoRoute(
+        path: '/events/:eventId/schedules/:scheduleId/participants',
+        builder: (_, route) => ScheduleParticipantsScreen(
+          eventId: int.tryParse(route.pathParameters['eventId'] ?? '') ?? 0,
+          scheduleId:
+              int.tryParse(route.pathParameters['scheduleId'] ?? '') ?? 0,
+        ),
+      ),
       GoRoute(
         path: '/events/:eventId',
         builder: (_, route) => EventDetailScreen(

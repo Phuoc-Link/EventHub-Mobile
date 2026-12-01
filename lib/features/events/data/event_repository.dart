@@ -12,6 +12,7 @@ import 'models/create_event_input.dart';
 import 'models/event_detail.dart';
 import 'models/event_summary.dart';
 import 'models/my_event_summary.dart';
+import 'models/update_event_input.dart';
 
 final eventRepositoryProvider = Provider<EventRepository>((ref) {
   return EventRepository(ref.watch(dioProvider));
@@ -63,6 +64,33 @@ class EventRepository {
       data: buildCreateEventBody(input),
     ),
     _decodeDetail,
+  );
+
+  Future<EventDetail> update(int id, UpdateEventInput input) {
+    final path = ApiEndpoints.event(id);
+    final body = buildUpdateEventBody(input);
+    return _request(
+      () => body is FormData
+          ? _dio.post<Object?>(path, data: body)
+          : _dio.patch<Object?>(path, data: body),
+      _decodeDetail,
+    );
+  }
+
+  Future<EventDetail> cancel(int id) => _request(
+    () => _dio.patch<Object?>(
+      ApiEndpoints.event(id),
+      data: {'status': EventStatus.cancelled.apiValue},
+    ),
+    _decodeDetail,
+  );
+
+  Future<void> delete(int id) => _request<void>(
+    () => _dio.delete<Object?>(ApiEndpoints.event(id)),
+    (json) {
+      if (json case {'data': null}) return;
+      throw const FormatException('Invalid event deletion envelope.');
+    },
   );
 
   EventDetail _decodeDetail(Map<String, dynamic> json) {

@@ -16,6 +16,7 @@ abstract final class EventFormStrings {
   static const locationRequired = 'Nhập địa điểm.';
   static const locationLength = 'Địa điểm tối đa 200 ký tự.';
   static const capacityRange = 'Nhập số nguyên từ 1 đến 1.000.';
+  static const scheduleCount = 'Giữ từ 1 đến 30 ngày trong lịch trình.';
   static const discardedTitle = 'Thoát form tạo sự kiện?';
   static const discardedMessage = 'Nội dung chưa lưu sẽ bị mất khi bạn thoát.';
   static const continueEditing = 'Nhập tiếp';
@@ -30,4 +31,17 @@ abstract final class EventFormStrings {
   static const acknowledge = 'Đã hiểu';
   static const checkMyEvents = 'Kiểm tra sự kiện';
   static const created = 'Đã tạo sự kiện.';
+  static const saved = 'Đã cập nhật sự kiện.';
+  static const saveChanges = 'Lưu thay đổi';
+  static const discardEditTitle = 'Thoát form sửa sự kiện?';
+  static const readOnly = 'Chỉ đọc';
+  static const editUnavailable = 'Sự kiện hiện không thể chỉnh sửa.';
+  static const versionConflict = 'Sự kiện vừa được thay đổi';
+  static const versionChangedWhileEditing =
+      'Máy chủ có phiên bản mới hơn phiên bản đang mở trong form.';
+  static const reloadLatest = 'Tải lại dữ liệu mới';
+  static const reloadDiscardsDraft =
+      'Tải lại sẽ thay nội dung đang nhập bằng dữ liệu mới nhất.';
+  static const locked = 'Sự kiện không còn sửa được';
+  static const backToDetail = 'Về chi tiết';
 }

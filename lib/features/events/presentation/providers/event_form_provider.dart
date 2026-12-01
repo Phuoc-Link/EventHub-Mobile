@@ -7,8 +7,15 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/event_repository.dart';
 import '../../data/models/create_event_input.dart';
 import '../../data/models/event_detail.dart';
-import 'explore_provider.dart';
-import 'my_events_provider.dart';
+import '../../data/models/update_event_input.dart';
+import 'event_detail_provider.dart';
+import 'event_read_refresh.dart';
+
+final eventEditDetailProvider = FutureProvider.autoDispose
+    .family<EventDetail, int>(
+      (ref, eventId) => ref.watch(eventRepositoryProvider).detail(eventId),
+      retry: (_, _) => null,
+    );
 
 final eventFormProvider = NotifierProvider.autoDispose
     .family<EventFormController, EventFormState, int?>(EventFormController.new);
@@ -32,22 +39,28 @@ class EventFormController extends Notifier<EventFormState> {
     return const EventFormState();
   }
 
-  Future<EventDetail?> create(CreateEventInput input) async {
+  Future<EventDetail?> create(CreateEventInput input) =>
+      _submit((repository) => repository.create(input));
+
+  Future<EventDetail?> update(int eventId, UpdateEventInput input) =>
+      _submit((repository) => repository.update(eventId, input));
+
+  Future<EventDetail> refreshDetail(int eventId) =>
+      ref.refresh(eventDetailProvider(eventId).future);
+
+  Future<EventDetail?> _submit(
+    Future<EventDetail> Function(EventRepository repository) send,
+  ) async {
     if (state.isSubmitting || state.retryAfterSeconds > 0) return null;
 
     final pending = ref.keepAlive();
     state = const EventFormState(isSubmitting: true);
     try {
-      final event = await ref.read(eventRepositoryProvider).create(input);
+      final event = await send(ref.read(eventRepositoryProvider));
       if (!_matchesOwner) return null;
 
-      // Tải trang đầu mới mà vẫn giữ bộ lọc Khám phá người dùng đang dùng.
-      if (ref.read(exploreProvider.exists)) {
-        unawaited(ref.read(exploreProvider.notifier).refresh(supersede: true));
-      }
-      if (ref.read(myEventsProvider.exists)) {
-        unawaited(ref.read(myEventsProvider.notifier).refresh(supersede: true));
-      }
+      ref.invalidate(eventDetailProvider(event.id));
+      refreshEventLists(ref);
       return event;
     } on ApiException catch (error) {
       final wait = error.retryAfter ?? 0;

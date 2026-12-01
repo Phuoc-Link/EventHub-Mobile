@@ -7,6 +7,7 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/pagination/page_result.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
+import 'models/participant_model.dart';
 import 'models/registered_event.dart';
 import 'models/registration_model.dart';
 
@@ -39,6 +40,18 @@ class RegistrationRepository {
     ),
     (json) =>
         PageResult<RegisteredEvent>.fromJson(json, RegisteredEvent.fromJson),
+  );
+
+  Future<PageResult<ParticipantModel>> participants(
+    int scheduleId, {
+    required int page,
+  }) => _request(
+    () => _dio.get<Object?>(
+      ApiEndpoints.scheduleParticipants(scheduleId),
+      queryParameters: {'page': page},
+    ),
+    (json) =>
+        PageResult<ParticipantModel>.fromJson(json, ParticipantModel.fromJson),
   );
 
   RegistrationModel _decodeRegistration(Map<String, dynamic> json) {

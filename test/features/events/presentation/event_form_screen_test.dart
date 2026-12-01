@@ -22,6 +22,7 @@ import 'package:mobile/features/events/data/models/event_detail.dart';
 import 'package:mobile/features/events/data/models/event_summary.dart';
 import 'package:mobile/features/events/data/models/my_event_summary.dart';
 import 'package:mobile/features/events/data/models/schedule_model.dart';
+import 'package:mobile/features/events/data/models/update_event_input.dart';
 import 'package:mobile/features/events/presentation/providers/explore_provider.dart';
 import 'package:mobile/features/events/presentation/providers/my_events_provider.dart';
 import 'package:mobile/features/events/presentation/screens/event_form_screen.dart';
@@ -40,6 +41,54 @@ class _SignedIn extends AuthController {
 
 const _title = 'Hội thảo EventHub';
 const _timestamp = '05-12-2026 01:00:00';
+const _detailDestination = 'Chi tiết mẫu';
+
+const _lockedSchedule = ScheduleModel(
+  id: 2,
+  date: '04-12-2026',
+  startTime: '09:15:14',
+  endTime: '09:15:45',
+  location: 'Phòng đã tổ chức',
+  capacity: 30,
+  registeredCount: 1,
+  remainingSlots: 29,
+  status: ScheduleStatus.ended,
+  canRegister: false,
+  canCancelRegistration: false,
+);
+
+const _futureSchedule = ScheduleModel(
+  id: 3,
+  date: '06-12-2026',
+  startTime: '10:00:57',
+  endTime: '11:00:21',
+  location: 'Phòng sắp tổ chức',
+  capacity: 30,
+  registeredCount: 30,
+  remainingSlots: 0,
+  status: ScheduleStatus.full,
+  canRegister: false,
+  canCancelRegistration: false,
+);
+
+EventDetail _eventForEdit({
+  int version = 7,
+  String title = _title,
+  List<ScheduleModel> schedules = const [_lockedSchedule, _futureSchedule],
+}) => EventDetail(
+  id: 1,
+  title: title,
+  status: EventStatus.closed,
+  createdAt: _timestamp,
+  description: 'Giới thiệu ứng dụng.',
+  creator: const CreatorModel(id: 1, fullName: 'An', email: 'an@example.test'),
+  version: version,
+  updatedAt: _timestamp,
+  schedules: schedules,
+  canEdit: true,
+  canCancelEvent: true,
+  canDelete: false,
+);
 
 PageResult<T> _page<T>([List<T> items = const []]) => PageResult(
   items: items,
@@ -56,6 +105,7 @@ void main() {
     registerFallbackValue(
       const CreateEventInput(title: '', description: '', schedules: []),
     );
+    registerFallbackValue(const UpdateEventInput(version: 1));
   });
 
   testWidgets('server 422 targets the capacity field of the first schedule', (
@@ -255,12 +305,185 @@ void main() {
     expect(find.text(EventFormStrings.startInPast), findsOneWidget);
     verifyNever(() => events.create(any()));
   });
+
+  testWidgets(
+    'edits a full future schedule and keeps locked values and seconds',
+    (tester) async {
+      final events = _Events();
+      when(() => events.detail(1)).thenAnswer((_) async => _eventForEdit());
+      when(() => events.update(1, any()))
+          .thenAnswer((_) async => _eventForEdit(version: 8));
+      await _openForm(tester, events, eventId: 1);
+
+      final tiles = find.byType(ScheduleFormTile);
+      expect(find.text(EventFormStrings.readOnly), findsOneWidget);
+      final lockedTile = tester.widget<ScheduleFormTile>(tiles.first);
+      expect(lockedTile.enabled, isFalse);
+      expect(lockedTile.onRemove, isNull);
+      expect(tester.widget<ScheduleFormTile>(tiles.last).enabled, isTrue);
+      final capacity = find.descendant(
+        of: tiles.last,
+        matching: find.widgetWithText(
+          TextFormField,
+          EventFormFieldStrings.capacity,
+        ),
+      );
+      await tester.ensureVisible(capacity);
+      await tester.enterText(capacity, '40');
+      await tester.pumpAndSettle();
+      await _submit(tester, editing: true);
+      await tester.pumpAndSettle();
+
+      final input =
+          verify(() => events.update(1, captureAny())).captured.single
+              as UpdateEventInput;
+      expect(input.version, 7);
+      expect(input.title, isNull);
+      expect(input.description, isNull);
+      final schedules = input.schedules!;
+      expect(schedules.map((schedule) => schedule.id), [2, 3]);
+      expect(schedules.first.toJson(), {
+        'id': 2,
+        'date': _lockedSchedule.date,
+        'start_time': _lockedSchedule.startTime,
+        'end_time': _lockedSchedule.endTime,
+        'location': _lockedSchedule.location,
+        'capacity': _lockedSchedule.capacity,
+      });
+      expect(schedules.last.values.startTime, _futureSchedule.startTime);
+      expect(schedules.last.values.endTime, _futureSchedule.endTime);
+      expect(schedules.last.values.capacity, 40);
+      expect(find.text(_detailDestination), findsOneWidget);
+    },
+  );
+
+  testWidgets('shows version conflict and reloads only after confirmation', (
+    tester,
+  ) async {
+    final events = _Events();
+    const newerTitle = 'Tiêu đề mới trên máy chủ';
+    final sent = <UpdateEventInput>[];
+    var reads = 0;
+    when(() => events.detail(1)).thenAnswer((_) async {
+      reads++;
+      return reads == 1
+          ? _eventForEdit()
+          : _eventForEdit(version: 8, title: newerTitle);
+    });
+    when(() => events.update(1, any())).thenAnswer((call) async {
+      sent.add(call.positionalArguments[1] as UpdateEventInput);
+      if (sent.length == 1) {
+        throw const ApiException(
+          httpStatus: 409,
+          code: 'EVENT_VERSION_CONFLICT',
+          message: 'Phiên bản đã thay đổi.',
+        );
+      }
+      return _eventForEdit(version: 9);
+    });
+    await _openForm(tester, events, eventId: 1);
+    final title = find.widgetWithText(TextFormField, EventFormStrings.title);
+    await tester.ensureVisible(title);
+    await tester.enterText(title, 'Tiêu đề đang sửa');
+    await tester.pumpAndSettle();
+    await _submit(tester, editing: true);
+    await tester.pumpAndSettle();
+
+    expect(find.text(EventFormStrings.versionConflict), findsOneWidget);
+    expect(reads, 1);
+    expect(sent.single.version, 7);
+    expect(sent.single.title, 'Tiêu đề đang sửa');
+    expect(sent.single.schedules, isNull);
+    final reload = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text(EventFormStrings.reloadLatest),
+    );
+    await tester.tap(reload);
+    await tester.pumpAndSettle();
+    expect(reads, 2);
+    expect(find.text(newerTitle), findsOneWidget);
+    expect(find.text('Tiêu đề đang sửa'), findsNothing);
+
+    await tester.ensureVisible(title);
+    await tester.enterText(title, 'Tiêu đề sửa sau khi tải lại');
+    await tester.pumpAndSettle();
+    await _submit(tester, editing: true);
+    await tester.pumpAndSettle();
+    expect(sent.length, 2);
+    expect(sent.last.version, 8);
+    expect(find.text(_detailDestination), findsOneWidget);
+  });
+
+  testWidgets('restores a removed schedule when a guest has just registered', (
+    tester,
+  ) async {
+    ScheduleModel future(int registeredCount) => ScheduleModel(
+      id: _futureSchedule.id,
+      date: _futureSchedule.date,
+      startTime: _futureSchedule.startTime,
+      endTime: _futureSchedule.endTime,
+      location: _futureSchedule.location,
+      capacity: 30,
+      registeredCount: registeredCount,
+      remainingSlots: 30 - registeredCount,
+      status: ScheduleStatus.open,
+      canRegister: false,
+      canCancelRegistration: false,
+    );
+
+    final events = _Events();
+    final sent = <UpdateEventInput>[];
+    const titleChange = 'Tiêu đề giữ lại trong form';
+    const message = 'Buổi này còn người đăng ký.';
+    when(() => events.detail(1)).thenAnswer(
+      (_) async =>
+          _eventForEdit(schedules: [_lockedSchedule, future(sent.length)]),
+    );
+    when(() => events.update(1, any())).thenAnswer((call) async {
+      sent.add(call.positionalArguments[1] as UpdateEventInput);
+      if (sent.length == 1) {
+        throw const ApiException(
+          httpStatus: 409,
+          code: 'SCHEDULE_HAS_ACTIVE_REGISTRATIONS',
+          message: message,
+        );
+      }
+      return _eventForEdit(version: 8);
+    });
+    await _openForm(tester, events, eventId: 1);
+    final title = find.widgetWithText(TextFormField, EventFormStrings.title);
+    await tester.ensureVisible(title);
+    await tester.enterText(title, titleChange);
+    final remove = find.text(EventFormFieldStrings.removeDate);
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(FilledButton, EventFormStrings.removeDateAction),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ScheduleFormTile), findsOneWidget);
+    await _submit(tester, editing: true);
+    await tester.pumpAndSettle();
+
+    expect(sent.single.schedules!.map((row) => row.id), [_lockedSchedule.id]);
+    expect(find.byType(ScheduleFormTile), findsNWidgets(2));
+    expect(find.text(message), findsOneWidget);
+    expect(find.text(titleChange), findsOneWidget);
+    expect(find.text(EventFormFieldStrings.removeDate), findsNothing);
+    await _submit(tester, editing: true);
+    await tester.pumpAndSettle();
+    expect(sent.last.schedules, isNull);
+    expect(sent.last.title, titleChange);
+    expect(find.text(_detailDestination), findsOneWidget);
+  });
 }
 
 Future<ProviderContainer> _openForm(
   WidgetTester tester,
   _Events events, {
   Future<XFile?> Function()? pickCover,
+  int? eventId,
 }) async {
   final container = ProviderContainer.test(
     overrides: [
@@ -275,7 +498,12 @@ Future<ProviderContainer> _openForm(
         builder: (_, _) => EventFormScreen(
           now: () => DateTime.utc(2026, 12, 4, 18),
           pickCover: pickCover,
+          eventId: eventId,
         ),
+      ),
+      GoRoute(
+        path: '/events/:id',
+        builder: (_, _) => const Scaffold(body: Text(_detailDestination)),
       ),
       GoRoute(
         path: '/manage',
@@ -371,8 +599,11 @@ Future<void> _pickTime(WidgetTester tester, Finder field, String hour) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _submit(WidgetTester tester) async {
-  final button = find.widgetWithText(FilledButton, AppStrings.createEvent);
+Future<void> _submit(WidgetTester tester, {bool editing = false}) async {
+  final button = find.widgetWithText(
+    FilledButton,
+    editing ? EventFormStrings.saveChanges : AppStrings.createEvent,
+  );
   await tester.ensureVisible(button);
   await tester.tap(button);
 }

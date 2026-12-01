@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/constants/event_owner_strings.dart';
+import '../../../../core/constants/participant_strings.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/toast_helper.dart';
@@ -18,6 +20,7 @@ import '../../data/models/creator_model.dart';
 import '../../data/models/event_detail.dart';
 import '../../data/models/schedule_model.dart';
 import '../providers/event_detail_provider.dart';
+import '../providers/event_owner_actions_provider.dart';
 
 class EventDetailScreen extends ConsumerStatefulWidget {
   const EventDetailScreen({
@@ -36,6 +39,7 @@ class EventDetailScreen extends ConsumerStatefulWidget {
 class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
   int? _chosenScheduleId;
   bool _confirmingCancellation = false;
+  bool _confirmingOwnerAction = false;
 
   @override
   void didUpdateWidget(EventDetailScreen oldWidget) {
@@ -136,6 +140,71 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     }
   }
 
+  Future<void> _confirmOwnerAction(int ownerId, OwnerEventAction action) async {
+    if (_confirmingOwnerAction) return;
+    final target = (eventId: widget.eventId, ownerId: ownerId);
+    final deleting = action == OwnerEventAction.delete;
+    _confirmingOwnerAction = true;
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(
+            deleting
+                ? EventOwnerStrings.confirmDelete
+                : EventOwnerStrings.confirmCancel,
+          ),
+          content: Text(
+            deleting
+                ? EventOwnerStrings.deleteDescription
+                : EventOwnerStrings.cancelDescription,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(EventOwnerStrings.keepEvent),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                deleting ? EventOwnerStrings.delete : EventOwnerStrings.cancel,
+              ),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true || widget.eventId != target.eventId) {
+        return;
+      }
+
+      final saved = await ref
+          .read(eventOwnerActionsProvider(target).notifier)
+          .submit(action);
+      if (!mounted || !saved) return;
+      ToastHelper.show(
+        context,
+        deleting ? EventOwnerStrings.deleted : EventOwnerStrings.cancelled,
+        type: ToastType.success,
+      );
+      if (deleting) context.go('/manage');
+    } on ApiException catch (error) {
+      if (!mounted || error.httpStatus == 401) return;
+      ToastHelper.show(
+        context,
+        error.message,
+        type: error.httpStatus == 409 || error.httpStatus == 429
+            ? ToastType.warning
+            : ToastType.error,
+      );
+    } on NetworkException catch (error) {
+      if (mounted) {
+        ToastHelper.show(context, error.message, type: ToastType.error);
+      }
+    } finally {
+      _confirmingOwnerAction = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = eventDetailProvider(widget.eventId);
@@ -143,6 +212,14 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     final viewerId = ref.watch(authProvider.select((auth) => auth.user?.id));
     final event = result.hasError ? null : result.value;
     final selected = event == null ? null : _selectedSchedule(event);
+    final ownerActions = event != null && viewerId == event.creator.id
+        ? ref.watch(
+            eventOwnerActionsProvider((
+              eventId: widget.eventId,
+              ownerId: event.creator.id,
+            )),
+          )
+        : null;
     final actions =
         event != null &&
             selected != null &&
@@ -155,12 +232,37 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
       appBar: AppBar(
         title: const Text(AppStrings.eventDetails),
         leading: BackButton(onPressed: _goBack),
+        actions: [
+          if (ownerActions != null)
+            IconButton(
+              tooltip: EventOwnerStrings.reloadDetails,
+              icon: const Icon(Icons.refresh),
+              onPressed: result.isLoading || ownerActions.pending != null
+                  ? null
+                  : () => ref.invalidate(provider),
+            ),
+        ],
       ),
       body: result.when(
         data: (event) => _EventContent(
           event: event,
           selected: _selectedSchedule(event),
           onSelect: (id) => setState(() => _chosenScheduleId = id),
+          onViewParticipants: ownerActions == null
+              ? null
+              : (scheduleId) => context.push(
+                  '/events/${event.id}/schedules/$scheduleId/participants',
+                ),
+          ownerActions: ownerActions == null
+              ? null
+              : _OwnerActions(
+                  event: event,
+                  state: ownerActions,
+                  isRefreshing: result.isLoading,
+                  onEdit: () => context.push('/events/${event.id}/edit'),
+                  onWrite: (action) =>
+                      _confirmOwnerAction(event.creator.id, action),
+                ),
         ),
         error: (error, _) => Center(
           child: SingleChildScrollView(
@@ -196,11 +298,15 @@ class _EventContent extends StatelessWidget {
     required this.event,
     required this.selected,
     required this.onSelect,
+    this.onViewParticipants,
+    this.ownerActions,
   });
 
   final EventDetail event;
   final ScheduleModel? selected;
   final ValueChanged<int> onSelect;
+  final ValueChanged<int>? onViewParticipants;
+  final Widget? ownerActions;
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +338,12 @@ class _EventContent extends StatelessWidget {
               onSelect: onSelect,
             ),
             const SizedBox(height: 8),
-            _ScheduleOverview(schedule: schedule),
+            _ScheduleOverview(
+              schedule: schedule,
+              onViewParticipants: onViewParticipants == null
+                  ? null
+                  : () => onViewParticipants!(schedule.id),
+            ),
           ],
           const SizedBox(height: 24),
           const _SectionTitle(AppStrings.aboutEvent),
@@ -242,6 +353,7 @@ class _EventContent extends StatelessWidget {
           const _SectionTitle(AppStrings.eventOrganizer),
           const SizedBox(height: 8),
           _OrganizerCard(creator: event.creator),
+          ?ownerActions,
         ],
       ),
     );
@@ -339,9 +451,10 @@ class _ScheduleDaysState extends State<_ScheduleDays> {
 }
 
 class _ScheduleOverview extends StatelessWidget {
-  const _ScheduleOverview({required this.schedule});
+  const _ScheduleOverview({required this.schedule, this.onViewParticipants});
 
   final ScheduleModel schedule;
+  final VoidCallback? onViewParticipants;
 
   @override
   Widget build(BuildContext context) {
@@ -378,9 +491,81 @@ class _ScheduleOverview extends StatelessWidget {
                 schedule.capacity,
               ),
             ),
+            if (onViewParticipants != null)
+              TextButton.icon(
+                onPressed: onViewParticipants,
+                icon: const Icon(Icons.people_outline),
+                label: const Text(ParticipantStrings.title),
+              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _OwnerActions extends StatelessWidget {
+  const _OwnerActions({
+    required this.event,
+    required this.state,
+    required this.isRefreshing,
+    required this.onEdit,
+    required this.onWrite,
+  });
+
+  final EventDetail event;
+  final EventOwnerActionsState state;
+  final bool isRefreshing;
+  final VoidCallback onEdit;
+  final ValueChanged<OwnerEventAction> onWrite;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!event.canEdit && !event.canCancelEvent && !event.canDelete) {
+      return const SizedBox.shrink();
+    }
+    final enabled =
+        !isRefreshing && state.pending == null && state.retryAfterSeconds == 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          if (event.canEdit)
+            OutlinedButton(
+              onPressed: enabled ? onEdit : null,
+              child: const Text(EventOwnerStrings.edit),
+            ),
+          if (event.canCancelEvent)
+            OutlinedButton(
+              onPressed: enabled
+                  ? () => onWrite(OwnerEventAction.cancel)
+                  : null,
+              child: _label(OwnerEventAction.cancel, EventOwnerStrings.cancel),
+            ),
+          if (event.canDelete)
+            OutlinedButton(
+              onPressed: enabled
+                  ? () => onWrite(OwnerEventAction.delete)
+                  : null,
+              child: _label(OwnerEventAction.delete, EventOwnerStrings.delete),
+            ),
+          if (state.retryAfterSeconds > 0)
+            Text(
+              AppStrings.retryAfter(state.retryAfterSeconds),
+              textAlign: TextAlign.center,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _label(OwnerEventAction action, String title) {
+    if (state.pending != action) return Text(title);
+    return SizedBox.square(
+      dimension: 20,
+      child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: title),
     );
   }
 }

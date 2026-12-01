@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/event_form_field_strings.dart';
+import '../../../../core/widgets/event_cover.dart';
 import '../../data/models/event_image.dart';
 
 class ImagePickerField extends StatefulWidget {
@@ -17,6 +18,7 @@ class ImagePickerField extends StatefulWidget {
     this.enabled = true,
     this.pickImage,
     this.onPickingChanged,
+    this.existingUrl,
   });
 
   final EventImage? image;
@@ -25,6 +27,7 @@ class ImagePickerField extends StatefulWidget {
   final bool enabled;
   final Future<XFile?> Function()? pickImage;
   final ValueChanged<bool>? onPickingChanged;
+  final String? existingUrl;
 
   @override
   State<ImagePickerField> createState() => _ImagePickerFieldState();
@@ -136,6 +139,7 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
     final theme = Theme.of(context);
     final canChoose = widget.enabled && !_picking;
     final image = widget.image;
+    final existingUrl = widget.existingUrl;
     final error = _pickerError ?? widget.error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,7 +152,9 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
             color: theme.colorScheme.primaryContainer,
             borderRadius: BorderRadius.circular(16),
             clipBehavior: Clip.antiAlias,
-            child: image == null
+            child: image == null && existingUrl != null
+                ? EventCover(url: existingUrl)
+                : image == null
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -169,7 +175,7 @@ class _ImagePickerFieldState extends State<ImagePickerField> {
                   ),
           ),
         ),
-        if (image != null)
+        if (image != null || existingUrl != null)
           Wrap(
             spacing: 8,
             children: [

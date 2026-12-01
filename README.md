@@ -1,6 +1,6 @@
 # EventHub — Flutter Android
 
-Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. App có luồng tài khoản, Khám phá, Chi tiết, đăng ký theo buổi, tạo và xem sự kiện đã tạo. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
+Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. App có luồng tài khoản, Khám phá, đăng ký theo buổi, tạo và quản lý sự kiện, xem người đăng ký theo từng buổi. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
 
 ## Chạy trên Android
 
@@ -78,6 +78,21 @@ Khi cần làm mới các mốc giờ của dữ liệu mẫu, chạy `php artis
 
 Ví dụ, nếu API trả `errors["schedules.0.capacity"]`, app hiển thị thông báo đầu tiên của trường đó ngay dưới ô **Sức chứa** của buổi đầu tiên trong form.
 
+## Thử sửa, hủy, xóa và xem người đăng ký
+
+1. Đăng nhập bằng `owner@eventhub.test`, mở **Chuỗi Chia sẻ Hai ngày** trong **Quản lý sự kiện** và bấm **Sửa sự kiện**. Buổi đã qua hiển thị **Chỉ đọc**. Thử sửa mô tả, ảnh bìa hoặc địa điểm của buổi còn sửa được.
+2. Để thử form cũ, giữ form sửa đang mở. Dùng Thunder Client gửi một bản cập nhật khác với `version` hiện tại của sự kiện. Quay lại app, sửa một trường và bấm **Lưu thay đổi**. Chọn **Tải lại dữ liệu mới** trong hộp thoại để bỏ bản nháp và lấy phiên bản mới từ máy chủ.
+3. Trong Chi tiết, đổi ngày rồi bấm **Người đăng ký**. Đối chiếu tên sự kiện, ngày, tổng số người và số thứ tự trong bảng. Thử mở danh sách khi sự kiện đã hủy.
+4. Bấm **Hủy sự kiện** ở sự kiện có cờ `can_cancel_event` và đọc nội dung xác nhận. Sau khi hủy, người đã đăng ký vẫn tự hủy đăng ký được trong app của họ.
+5. Mở **Seminar Đã hủy còn đăng ký**. Nút **Xóa sự kiện** chỉ xuất hiện sau khi `user1@eventhub.test` hủy đăng ký buổi và chủ bấm **Tải lại chi tiết**. Với dữ liệu demo mới, chủ có thể xóa ngay **Buổi giao lưu Đã hủy** và app sẽ trở về **Quản lý sự kiện**.
+
+| API | Yêu cầu |
+|---|---|
+| `PATCH /events/{id}` | Khi sửa, gửi `version` và các trường thay đổi. Khi thay ảnh, dùng `POST` multipart kèm `_method=PATCH`, `version` và tệp `image`. Khi xóa ảnh qua JSON, gửi `remove_image: true`. Nếu thay đổi lịch, gửi đủ lịch cuối cùng và giữ `id` của các buổi cũ. |
+| `PATCH /events/{id}` | Khi hủy sự kiện, gửi JSON `{"status":"da_huy"}`. |
+| `DELETE /events/{id}` | Body rỗng. Chủ có thể xóa sự kiện đã hủy sau khi tất cả đăng ký đã được hủy. |
+| `GET /schedules/{id}/registrations?page=1` | Danh sách người còn đăng ký của buổi, chỉ dành cho chủ sự kiện. `meta.total` là tổng số người còn đăng ký của buổi. |
+
 ## Đối chiếu màn hình với UC01–UC17
 
 Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chiếu-chức-năng-uc01uc17). Mốc ở cột cuối là giai đoạn thực hiện.
@@ -117,7 +132,10 @@ Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chi
 | 4 | Sau khi tạo, mở Quản lý sự kiện và tải lại trang đầu của danh sách. Khám phá giữ bộ lọc và từ khóa hiện tại khi tải lại. | Người dùng thấy sự kiện mới và tiếp tục được truy vấn đang dùng. |
 | 4 | Dùng trình chọn ảnh hệ thống, yêu cầu giảm chiều rộng tối đa xuống 1.920 px và chất lượng xuống 85 nếu trình chọn hỗ trợ. Kiểm tra định dạng và giới hạn 5.120 KiB trên tệp sẽ gửi. | Ảnh có thể nhẹ hơn khi tải lên. App dùng định dạng nhận diện từ nội dung tệp. [Tài liệu image_picker](https://pub.dev/packages/image_picker) |
 | 4 | Tắt đích Windows Desktop trong cấu hình Flutter của dự án Android. | `flutter pub get` chạy trên Windows mà không cần quyền tạo liên kết thư mục cho plugin desktop. |
+| 5 | Dùng nút **Tải lại chi tiết** cho chủ sự kiện. Sau thao tác ghi, tải lại các danh sách đang mở và giữ bộ lọc Khám phá. | Chủ có thể cập nhật quyền xóa sau khi người tham gia hủy đăng ký bằng tài khoản khác. |
+| 5 | Nếu máy chủ từ chối bỏ một buổi vì vừa có người đăng ký và xác định được buổi đó, app tải lịch mới và đưa buổi trở lại form. | Chủ giữ được các chỉnh sửa khác trong cùng bản nháp. |
+| 5 | Bảng người đăng ký dùng nút **Tải thêm**. | Giữ số thứ tự nối tiếp và để người dùng chủ động mở trang kế tiếp. |
 
 ## Sai lệch API
 
-Chưa phát hiện sai lệch khi đối chiếu tài liệu backend cho luồng tài khoản, Khám phá, Chi tiết, đăng ký theo buổi, tạo và xem sự kiện đã tạo.
+Hợp đồng API của các luồng đã triển khai khớp tài liệu backend. Các lỗi `409` về sức chứa hoặc xóa buổi có thông báo chung khi API chưa cung cấp vị trí và ứng dụng chưa xác định được đúng buổi.

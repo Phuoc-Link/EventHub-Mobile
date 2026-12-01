@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -5,6 +7,8 @@ import 'package:mobile/core/constants/app_enums.dart';
 import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/features/events/data/event_repository.dart';
 import 'package:mobile/features/events/data/models/create_event_input.dart';
+import 'package:mobile/features/events/data/models/event_image.dart';
+import 'package:mobile/features/events/data/models/update_event_input.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockDio extends Mock implements Dio {}
@@ -257,6 +261,82 @@ void main() {
     );
     verify(() => dio.post<Object?>('/events', data: any(named: 'data')))
         .called(1);
+  });
+
+  test('update uses PATCH for JSON and reads the new version', () async {
+    const patch = {'version': 3, 'description': 'Thay đổi lịch báo cáo.'};
+    when(() => dio.patch<Object?>('/events/12', data: patch)).thenAnswer(
+      (_) async => _response('/events/12', 200, {
+        'data': {..._detail, 'version': 4, 'description': patch['description']},
+      }),
+    );
+
+    final detail = await repository.update(
+      12,
+      const UpdateEventInput(version: 3, description: 'Thay đổi lịch báo cáo.'),
+    );
+
+    expect(detail.version, 4);
+    expect(detail.description, patch['description']);
+    verify(() => dio.patch<Object?>('/events/12', data: patch)).called(1);
+  });
+
+  test('update with a new cover sends POST to the event endpoint', () async {
+    when(
+      () => dio.post<Object?>('/events/12', data: any(named: 'data')),
+    ).thenAnswer((_) async => _response('/events/12', 200, {'data': _detail}));
+
+    await repository.update(
+      12,
+      UpdateEventInput(
+        version: 2,
+        cover: EventImage(
+          bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
+          filename: 'anh-moi.jpg',
+          mimeType: 'image/jpeg',
+        ),
+      ),
+    );
+
+    final body =
+        verify(
+              () => dio.post<Object?>(
+                '/events/12',
+                data: captureAny(named: 'data'),
+              ),
+            ).captured.single
+            as FormData;
+    expect(Map.fromEntries(body.fields), {'_method': 'PATCH', 'version': '2'});
+    expect(body.files.single.key, 'image');
+  });
+
+  test('cancel sends only the event cancellation status', () async {
+    const patch = {'status': 'da_huy'};
+    when(() => dio.patch<Object?>('/events/12', data: patch)).thenAnswer(
+      (_) async => _response('/events/12', 200, {
+        'data': {
+          ..._detail,
+          'status': 'da_huy',
+          'can_edit': false,
+          'can_cancel_event': false,
+        },
+      }),
+    );
+
+    final detail = await repository.cancel(12);
+
+    expect(detail.status, EventStatus.cancelled);
+    expect(detail.canCancelEvent, isFalse);
+    verify(() => dio.patch<Object?>('/events/12', data: patch)).called(1);
+  });
+
+  test('delete sends no body and accepts data null', () async {
+    when(() => dio.delete<Object?>('/events/12'))
+        .thenAnswer((_) async => _response('/events/12', 200, {'data': null}));
+
+    await repository.delete(12);
+
+    verify(() => dio.delete<Object?>('/events/12')).called(1);
   });
 
   test(

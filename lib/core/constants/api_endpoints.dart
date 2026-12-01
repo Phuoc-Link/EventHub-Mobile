@@ -10,4 +10,6 @@ abstract final class ApiEndpoints {
   static String event(int id) => '$events/$id';
   static String scheduleRegistration(int scheduleId) =>
       '/schedules/$scheduleId/registration';
+  static String scheduleParticipants(int scheduleId) =>
+      '/schedules/$scheduleId/registrations';
 }
