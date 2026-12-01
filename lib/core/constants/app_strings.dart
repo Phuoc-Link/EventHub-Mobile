@@ -71,5 +71,23 @@ abstract final class AppStrings {
       'API_BASE_URL phải là địa chỉ HTTP hoặc HTTPS hợp lệ, '
       'không chứa thông tin đăng nhập, tham số hay phần neo.';
 
+  static const eventDetails = 'Chi tiết sự kiện';
+  static const eventSchedule = 'Lịch trình';
+  static const aboutEvent = 'Giới thiệu sự kiện';
+  static const eventOrganizer = 'Người tổ chức';
+  static const noEventSchedules = 'Sự kiện chưa có lịch trình.';
+  static const eventNotFound = 'Không tìm thấy sự kiện.';
+  static const readFailed = 'Không tải được dữ liệu.';
+  static const goBack = 'Quay lại';
+  static const loadingDetails = 'Đang tải chi tiết sự kiện';
+  static const invalidEventResponse =
+      'Máy chủ trả dữ liệu sự kiện không hợp lệ.';
+  static const alreadyRegistered = 'Bạn đã đăng ký';
+
   static String retryAfter(int seconds) => 'Thử lại sau $seconds giây';
+
+  static String registrationCount(int registered, int capacity) =>
+      '$registered / $capacity chỗ đã đăng ký';
+
+  static String remainingSeats(int count) => 'Còn $count chỗ';
 }

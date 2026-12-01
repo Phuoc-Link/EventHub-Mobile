@@ -28,6 +28,14 @@ abstract final class DateFormatter {
     return DateFormat('dd/MM/yyyy', 'vi').format(vietnamDate);
   }
 
+  static String displayShortDate(DateTime vietnamDate) {
+    return DateFormat('dd/MM', 'vi').format(vietnamDate);
+  }
+
+  static String displayWeekdayDate(DateTime vietnamDate) {
+    return DateFormat('EEEE, dd/MM/yyyy', 'vi').format(vietnamDate);
+  }
+
   static String displayTime(DateTime vietnamTime) {
     return DateFormat('HH:mm', 'vi').format(vietnamTime);
   }

@@ -1,6 +1,6 @@
 # EventHub — Flutter Android
 
-Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. Giai đoạn 1 có khung điều hướng, Đăng nhập, Đăng ký, khôi phục phiên và Hồ sơ tối giản. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
+Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. App hiện có luồng tài khoản, Khám phá và Chi tiết sự kiện. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
 
 ## Chạy trên Android
 
@@ -41,6 +41,17 @@ APK debug ở `build/app/outputs/flutter-apk/app-debug.apk`. Đặt URL thật c
 | Avatar trống | Kiểm tra URL công khai và `APP_URL` ở backend. App hiển thị biểu tượng thay thế khi ảnh thiếu hoặc tải lỗi. |
 | Flutter báo thiếu quyền tạo symlink của Windows | Với mục tiêu Android, đặt `$env:FLUTTER_WINDOWS = 'false'` trong phiên PowerShell trước khi chạy `flutter pub get`. |
 
+## Thử Khám phá và Chi tiết sự kiện
+
+1. Đăng nhập và mở **Khám phá**. Danh sách mặc định lấy sự kiện chưa hủy còn ít nhất một buổi chưa kết thúc.
+2. Tìm theo tên hoặc địa điểm. Thử **Hôm nay**, **Ngày mai** và **Cuối tuần**, rồi mở **Bộ lọc** để chọn trạng thái và khoảng ngày. Với dữ liệu demo mới, **Đã kết thúc** có sự kiện *Gặp gỡ Cộng đồng* và **Đã hủy** có hai sự kiện.
+3. Kéo xuống để làm mới. Khi server còn trang kế tiếp, cuộn tới cuối để tải thêm kết quả với cùng bộ lọc.
+4. Mở một thẻ và đổi ngày trong **Lịch trình**. Ngày, giờ, địa điểm, số chỗ và trạng thái ở cuối màn hình đổi theo ngày đã chọn.
+
+`GET /events` gửi `q`, `status`, `start_date`, `end_date` và `page` khi có giá trị. Thẻ hiển thị `representative_schedule` từ API. Ngày của buổi đại diện có thể nằm ngoài khoảng ngày đang lọc. `GET /events/{id}` cung cấp toàn bộ lịch cho màn chi tiết.
+
+Khi cần làm mới các mốc giờ của dữ liệu mẫu, chạy `php artisan migrate:fresh --seed` trên CSDL demo riêng có thể đặt lại. Lệnh xóa toàn bộ bảng của CSDL đã cấu hình.
+
 ## Đối chiếu màn hình với UC01–UC17
 
 Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chiếu-chức-năng-uc01uc17). Mốc ở cột cuối là giai đoạn thực hiện.
@@ -73,7 +84,9 @@ Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chi
 | 1 | Debug thay scheme, host và port của ảnh `localhost` hoặc `127.0.0.1` bằng `API_BASE_URL`, giữ nguyên đường dẫn và query. | URL ảnh backend trả về trên máy phát triển vẫn mở được từ emulator hoặc điện thoại. |
 | 1 | Tắt Android Auto Backup cho app dùng `flutter_secure_storage`. | Khôi phục dữ liệu sao lưu có thể không giải mã được token trên thiết bị khác. [Tài liệu plugin](https://pub.dev/packages/flutter_secure_storage#disabling-auto-backup) |
 | 1 | Nút `+` hiển thị ở giữa thanh điều hướng và ở trạng thái vô hiệu hóa. | Form tạo sự kiện thuộc Giai đoạn 4. |
+| 2 | Đổi tiêu chí tìm, lọc hoặc làm mới luôn bắt đầu lại từ trang đầu. Xóa bộ lọc giữ từ khóa đang nhập. | Giữ kết quả đúng với tiêu chí hiện tại và tránh nối nhầm dữ liệu của truy vấn cũ. |
+| 2 | Chọn ngày gợi ý từ thẻ Khám phá khi ngày còn trong lịch. Nếu không, chọn buổi đầu tiên chưa kết thúc theo thứ tự server trả về. | Màn chi tiết khớp với buổi người dùng vừa xem trên thẻ. |
 
 ## Sai lệch API
 
-Chưa phát hiện sai lệch trong hợp đồng đăng ký, đăng nhập, xem hồ sơ và đăng xuất khi đối chiếu tài liệu backend.
+Chưa phát hiện sai lệch khi đối chiếu tài liệu backend cho luồng tài khoản, danh sách Khám phá và Chi tiết sự kiện.

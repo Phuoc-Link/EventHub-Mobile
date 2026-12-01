@@ -5,13 +5,18 @@ import 'package:mobile/app.dart';
 import 'package:mobile/core/config/app_config.dart';
 import 'package:mobile/core/constants/app_strings.dart';
 import 'package:mobile/core/network/api_exception.dart';
+import 'package:mobile/core/pagination/page_result.dart';
 import 'package:mobile/core/storage/token_storage.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/data/models/user_model.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mobile/features/events/data/event_repository.dart';
+import 'package:mobile/features/events/data/models/event_summary.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Repository extends Mock implements AuthRepository {}
+
+class _EventRepository extends Mock implements EventRepository {}
 
 class _MemoryTokenStorage extends TokenStorage {
   _MemoryTokenStorage(this.value);
@@ -40,6 +45,17 @@ Future<void> _openApp(
   _Repository repository,
   _MemoryTokenStorage storage,
 ) async {
+  final events = _EventRepository();
+  when(() => events.discover(page: 1, query: '')).thenAnswer(
+    (_) async => PageResult<EventSummary>(
+      items: const [],
+      currentPage: 1,
+      perPage: 20,
+      lastPage: 1,
+      total: 0,
+      next: null,
+    ),
+  );
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -48,6 +64,7 @@ Future<void> _openApp(
         ),
         tokenStorageProvider.overrideWithValue(storage),
         authRepositoryProvider.overrideWithValue(repository),
+        eventRepositoryProvider.overrideWithValue(events),
       ],
       child: const EventHubApp(),
     ),

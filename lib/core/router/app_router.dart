@@ -6,6 +6,8 @@ import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
+import '../../features/events/presentation/screens/event_detail_screen.dart';
+import '../../features/events/presentation/screens/explore_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../constants/app_strings.dart';
 import 'main_shell.dart';
@@ -41,8 +43,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/explore',
-                builder: (_, _) =>
-                    const _TabPlaceholder(icon: Icons.explore_outlined),
+                builder: (_, _) => const ExploreScreen(),
               ),
             ],
           ),
@@ -74,6 +75,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/events/:eventId',
+        builder: (_, route) => EventDetailScreen(
+          eventId: int.tryParse(route.pathParameters['eventId'] ?? '') ?? 0,
+          initialScheduleId: int.tryParse(
+            route.uri.queryParameters['schedule'] ?? '',
+          ),
+        ),
       ),
     ],
   );
