@@ -1,6 +1,6 @@
 # EventHub — Flutter Android
 
-Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. App có luồng tài khoản, Khám phá, đăng ký theo buổi, tạo và quản lý sự kiện, xem người đăng ký theo từng buổi. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
+Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. App hỗ trợ tài khoản, chỉnh sửa hồ sơ, khám phá, đăng ký theo buổi, quản lý sự kiện và xem người đăng ký theo từng buổi. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
 
 ## Chạy trên Android
 
@@ -31,7 +31,22 @@ flutter analyze
 flutter test
 ```
 
-APK debug ở `build/app/outputs/flutter-apk/app-debug.apk`. Đặt URL thật của backend khi tạo APK. Quy trình release dùng backend HTTPS ở giai đoạn bàn giao.
+APK debug ở `build/app/outputs/flutter-apk/app-debug.apk`. Truyền địa chỉ backend mà thiết bị có thể truy cập. APK debug dùng mặc định `10.0.2.2:8000` khi build không truyền địa chỉ.
+
+## APK release với backend HTTPS
+
+Sau khi triển khai backend HTTPS, nhập URL gốc thật và kiểm tra `/up` trước khi build. Giữ khóa ký và mật khẩu ngoài Git. Khi phát hành, cấu hình khóa ký riêng trong Gradle. [Hướng dẫn ký ứng dụng của Flutter](https://docs.flutter.dev/deployment/android#sign-the-app)
+
+```powershell
+$eventHubApiUrl = (Read-Host 'URL HTTPS đã triển khai').TrimEnd('/')
+if ($eventHubApiUrl -notmatch '^https://') {
+    throw 'Nhập URL HTTPS của backend đã triển khai.'
+}
+Invoke-RestMethod "$eventHubApiUrl/up" -ErrorAction Stop
+flutter build apk --release "--dart-define=API_BASE_URL=$eventHubApiUrl"
+```
+
+APK release ở `build/app/outputs/flutter-apk/app-release.apk`. Khi demo bằng backend HTTP nội bộ, dùng APK debug theo phần trên.
 
 | Hiện tượng | Kiểm tra |
 |---|---|
@@ -93,6 +108,19 @@ Ví dụ, nếu API trả `errors["schedules.0.capacity"]`, app hiển thị th�
 | `DELETE /events/{id}` | Body rỗng. Chủ có thể xóa sự kiện đã hủy sau khi tất cả đăng ký đã được hủy. |
 | `GET /schedules/{id}/registrations?page=1` | Danh sách người còn đăng ký của buổi, chỉ dành cho chủ sự kiện. `meta.total` là tổng số người còn đăng ký của buổi. |
 
+## Thử sửa hồ sơ và avatar
+
+1. Chạm ảnh góc phải trên thanh **EventHub** hoặc mở tab **Hồ sơ**. Bấm **Sửa hồ sơ**, cập nhật họ tên và địa chỉ rồi bấm **Lưu thay đổi**.
+2. Chọn **Đổi ảnh** và chọn JPG, PNG hoặc WebP từ thư viện. Kiểm tra ảnh xem trước trên form, rồi lưu để thấy ảnh mới trên thanh EventHub.
+3. Chọn **Xóa ảnh** và xóa nội dung ô **Địa chỉ**, rồi lưu. Kiểm tra biểu tượng thay thế và dòng **Chưa có địa chỉ** trong tab Hồ sơ.
+4. Bật chế độ tối trong cài đặt Android. Thử lại các màn trên và [kịch bản nghiệm thu trong đặc tả](prompt-mobile.md#10-kịch-bản-demo-nghiệm-thu-cuối).
+
+| API | Yêu cầu |
+|---|---|
+| `GET /me` | Lấy hồ sơ khi khôi phục phiên. Sau khi sửa thành công, app nhận hồ sơ mới từ phản hồi API và cập nhật cả thanh EventHub. |
+| `PATCH /me` | JSON gồm các trường thay đổi. `address: null` xóa địa chỉ, `remove_avatar: true` xóa ảnh. |
+| `POST /me` | Khi thay ảnh, gửi multipart có `_method=PATCH`, tệp `avatar` và các trường văn bản đã đổi. Ảnh tối đa 5.120 KiB. |
+
 ## Đối chiếu màn hình với UC01–UC17
 
 Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chiếu-chức-năng-uc01uc17). Mốc ở cột cuối là giai đoạn thực hiện.
@@ -135,6 +163,9 @@ Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chi
 | 5 | Dùng nút **Tải lại chi tiết** cho chủ sự kiện. Sau thao tác ghi, tải lại các danh sách đang mở và giữ bộ lọc Khám phá. | Chủ có thể cập nhật quyền xóa sau khi người tham gia hủy đăng ký bằng tài khoản khác. |
 | 5 | Nếu máy chủ từ chối bỏ một buổi vì vừa có người đăng ký và xác định được buổi đó, app tải lịch mới và đưa buổi trở lại form. | Chủ giữ được các chỉnh sửa khác trong cùng bản nháp. |
 | 5 | Bảng người đăng ký dùng nút **Tải thêm**. | Giữ số thứ tự nối tiếp và để người dùng chủ động mở trang kế tiếp. |
+| 6 | Chỉ cập nhật hồ sơ và ảnh trên thanh EventHub sau khi API trả hồ sơ đã lưu. | Ảnh xem trước và dữ liệu đã lưu có thể khác nhau khi yêu cầu thất bại. |
+| 6 | Gửi `address` là chuỗi rỗng trong multipart khi đổi ảnh và xóa địa chỉ cùng lúc. | Middleware Laravel chuyển chuỗi rỗng thành `null`, nên app lưu được cả hai thay đổi trong một yêu cầu. |
+| 6 | Chế độ ngoài debug yêu cầu `API_BASE_URL` dùng HTTPS. | Bản demo HTTP qua LAN dùng cấu hình debug của Android. |
 
 ## Sai lệch API
 

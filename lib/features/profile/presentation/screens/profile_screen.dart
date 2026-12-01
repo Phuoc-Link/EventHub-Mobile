@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/constants/profile_strings.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/widgets/account_avatar.dart';
+import '../../../../core/widgets/read_error_view.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -16,6 +20,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _isSigningOut = false;
 
   Future<void> _confirmSignOut() async {
+    if (_isSigningOut) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -34,7 +39,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
 
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || _isSigningOut) return;
     setState(() => _isSigningOut = true);
     try {
       await ref.read(authProvider.notifier).logout();
@@ -45,8 +50,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authProvider.select((state) => state.user));
-    if (user == null) return const SizedBox.shrink();
+    final auth = ref.watch(authProvider);
+    final user = auth.user;
+    if (user == null) {
+      return Center(
+        child: switch (auth.status) {
+          AuthStatus.checking => const CircularProgressIndicator(
+            semanticsLabel: ProfileStrings.loading,
+          ),
+          AuthStatus.unavailable => ReadErrorView(
+            error: NetworkException(
+              message: auth.message ?? AppStrings.authError,
+            ),
+            onRetry: () => ref.read(authProvider.notifier).restoreSession(),
+          ),
+          _ => const Text(ProfileStrings.signInToView),
+        },
+      );
+    }
 
     final theme = Theme.of(context);
     final address = user.address?.trim();
@@ -87,6 +108,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: _isSigningOut
+                ? null
+                : () => context.push('/profile/edit'),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text(ProfileStrings.edit),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _isSigningOut ? null : _confirmSignOut,
             icon: _isSigningOut

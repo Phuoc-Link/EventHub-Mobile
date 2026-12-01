@@ -1,3 +1,5 @@
+import 'image_upload_strings.dart';
+
 abstract final class EventFormFieldStrings {
   static const cover = 'Ảnh bìa';
   static const chooseCover = 'Chọn ảnh bìa';
@@ -5,9 +7,9 @@ abstract final class EventFormFieldStrings {
   static const removeCover = 'Xóa ảnh';
   static const coverPreview = 'Xem trước ảnh bìa';
   static const loadingCover = 'Đang đọc ảnh bìa';
-  static const unsupportedCover = 'Chọn ảnh JPG, PNG hoặc WebP.';
-  static const tooLargeCover = 'Ảnh vượt quá 5.120 KiB. Hãy chọn ảnh nhỏ hơn.';
-  static const coverUnavailable = 'Không đọc được ảnh. Hãy chọn ảnh khác.';
+  static const unsupportedCover = ImageUploadStrings.unsupportedType;
+  static const tooLargeCover = ImageUploadStrings.tooLarge;
+  static const coverUnavailable = ImageUploadStrings.unavailable;
 
   static const date = 'Ngày tổ chức';
   static const chooseDate = 'Chọn ngày';

@@ -22,6 +22,23 @@ void main() {
     );
   });
 
+  test('rejects a plaintext API address outside debug mode', () {
+    expect(
+      () => AppConfig.fromBaseUrl('http://192.168.1.10:8000'),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          AppStrings.requiresHttps,
+        ),
+      ),
+    );
+    expect(
+      AppConfig.fromBaseUrl('http://192.168.1.10:8000', debug: true).apiBaseUrl,
+      'http://192.168.1.10:8000/api/v1',
+    );
+  });
+
   test('joins the API path once and keeps the deployment directory', () {
     expect(
       AppConfig.fromBaseUrl(' https://eventhub.example.com/demo/ ').apiBaseUrl,

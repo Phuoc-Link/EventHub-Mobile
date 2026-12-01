@@ -69,6 +69,8 @@ abstract final class AppStrings {
   static const invalidApiBaseUrl =
       'API_BASE_URL phải là địa chỉ HTTP hoặc HTTPS hợp lệ, '
       'không chứa thông tin đăng nhập, tham số hay phần neo.';
+  static const requiresHttps =
+      'API_BASE_URL phải dùng HTTPS khi chạy ngoài chế độ debug.';
 
   static const eventDetails = 'Chi tiết sự kiện';
   static const eventSchedule = 'Lịch trình';

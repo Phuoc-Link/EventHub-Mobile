@@ -64,6 +64,19 @@ class AuthController extends Notifier<AuthState> {
   String? _activeToken;
   int _revision = 0;
 
+  int? get sessionRevision => _activeToken == null ? null : _revision;
+
+  bool applyProfile(UserModel user, {required int sessionRevision}) {
+    // ID giống nhau vẫn có thể thuộc lần đăng nhập khác.
+    if (_activeToken == null ||
+        !_isCurrent(sessionRevision) ||
+        state.user?.id != user.id) {
+      return false;
+    }
+    state = AuthState.authenticated(user);
+    return true;
+  }
+
   TokenStorage get _tokens => ref.read(tokenStorageProvider);
   AuthRepository get _repository => ref.read(authRepositoryProvider);
 

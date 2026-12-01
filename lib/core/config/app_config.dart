@@ -30,6 +30,9 @@ final class AppConfig {
     if (uri == null || !_isHttpUrl(uri) || uri.hasQuery || uri.hasFragment) {
       throw StateError(AppStrings.invalidApiBaseUrl);
     }
+    if (!debug && uri.scheme != 'https') {
+      throw StateError(AppStrings.requiresHttps);
+    }
 
     final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
     final apiPath = path.endsWith('/api/v1') ? path : '$path/api/v1';
