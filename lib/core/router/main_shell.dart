@@ -88,19 +88,14 @@ class _CreateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Tooltip(
       message: AppStrings.createEvent,
       child: SizedBox(
         width: 52,
         height: 48,
         child: FilledButton(
-          onPressed: null,
-          style: FilledButton.styleFrom(
-            padding: EdgeInsets.zero,
-            disabledBackgroundColor: colors.primary,
-            disabledForegroundColor: colors.onPrimary,
-          ),
+          onPressed: () => context.push('/events/new'),
+          style: FilledButton.styleFrom(padding: EdgeInsets.zero),
           child: const Icon(Icons.add),
         ),
       ),

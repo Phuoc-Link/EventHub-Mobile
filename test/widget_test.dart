@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile/app.dart';
 import 'package:mobile/core/config/app_config.dart';
 import 'package:mobile/core/constants/app_strings.dart';
+import 'package:mobile/core/constants/event_form_strings.dart';
 import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/core/pagination/page_result.dart';
 import 'package:mobile/core/storage/token_storage.dart';
@@ -84,11 +85,24 @@ void main() {
 
       expect(find.text(AppStrings.explore), findsOneWidget);
       final create = find.byTooltip(AppStrings.createEvent);
-      final createButton = find.descendant(
-        of: create,
-        matching: find.byType(FilledButton),
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(AppBar, AppStrings.createEvent),
+        findsOneWidget,
       );
-      expect(tester.widget<FilledButton>(createButton).onPressed, isNull);
+      final title = find.widgetWithText(TextFormField, EventFormStrings.title);
+      await tester.ensureVisible(title);
+      await tester.enterText(title, 'Sự kiện đang nhập');
+      final context = tester.element(find.byType(AppBar));
+      await tester.tap(
+        find.byTooltip(MaterialLocalizations.of(context).backButtonTooltip),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(EventFormStrings.discardedTitle), findsOneWidget);
+      await tester.tap(find.text(EventFormStrings.discard));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.explore), findsOneWidget);
 
       await tester.tap(find.byTooltip(AppStrings.profile));
       await tester.pumpAndSettle();

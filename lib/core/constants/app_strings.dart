@@ -7,7 +7,6 @@ abstract final class AppStrings {
   static const manageEvents = 'Quản lý sự kiện';
   static const profile = 'Hồ sơ';
   static const createEvent = 'Tạo sự kiện';
-  static const tabComingSoon = 'Tính năng sẽ có trong giai đoạn tiếp theo.';
   static const profileAddress = 'Địa chỉ';
   static const noAddress = 'Chưa có địa chỉ';
 

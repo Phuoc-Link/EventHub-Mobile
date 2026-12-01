@@ -4,6 +4,7 @@ abstract final class ApiEndpoints {
   static const logout = '/logout';
   static const me = '/me';
   static const events = '/events';
+  static const myEvents = '$me/events';
   static const myRegistrations = '$me/registrations';
 
   static String event(int id) => '$events/$id';

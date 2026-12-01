@@ -7,8 +7,11 @@ import '../../../core/constants/app_strings.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/pagination/page_result.dart';
 import '../../auth/presentation/providers/auth_provider.dart';
+import 'event_request_builder.dart';
+import 'models/create_event_input.dart';
 import 'models/event_detail.dart';
 import 'models/event_summary.dart';
+import 'models/my_event_summary.dart';
 
 final eventRepositoryProvider = Provider<EventRepository>((ref) {
   return EventRepository(ref.watch(dioProvider));
@@ -27,7 +30,7 @@ class EventRepository {
     String? endDate,
   }) {
     final term = query?.trim();
-    return _read(
+    return _request(
       () => _dio.get<Object?>(
         ApiEndpoints.events,
         queryParameters: {
@@ -42,15 +45,34 @@ class EventRepository {
     );
   }
 
-  Future<EventDetail> detail(int id) =>
-      _read(() => _dio.get<Object?>(ApiEndpoints.event(id)), (json) {
-        if (json case {'data': final Map<String, dynamic> data}) {
-          return EventDetail.fromJson(data);
-        }
-        throw const FormatException('Missing event detail.');
-      });
+  Future<PageResult<MyEventSummary>> myEvents({required int page}) => _request(
+    () => _dio.get<Object?>(
+      ApiEndpoints.myEvents,
+      queryParameters: {'page': page},
+    ),
+    (json) =>
+        PageResult<MyEventSummary>.fromJson(json, MyEventSummary.fromJson),
+  );
 
-  Future<T> _read<T>(
+  Future<EventDetail> detail(int id) =>
+      _request(() => _dio.get<Object?>(ApiEndpoints.event(id)), _decodeDetail);
+
+  Future<EventDetail> create(CreateEventInput input) => _request(
+    () => _dio.post<Object?>(
+      ApiEndpoints.events,
+      data: buildCreateEventBody(input),
+    ),
+    _decodeDetail,
+  );
+
+  EventDetail _decodeDetail(Map<String, dynamic> json) {
+    if (json case {'data': final Map<String, dynamic> data}) {
+      return EventDetail.fromJson(data);
+    }
+    throw const FormatException('Missing event detail.');
+  }
+
+  Future<T> _request<T>(
     Future<Response<Object?>> Function() request,
     T Function(Map<String, dynamic>) decode,
   ) async {
@@ -66,7 +88,7 @@ class EventRepository {
       if (body is Map<String, dynamic>) return decode(body);
       throw const FormatException('Invalid response envelope.');
     } on FormatException {
-      // Cho màn hình báo lỗi và thử lại khi cấu trúc khác hợp đồng.
+      // Giữ mã HTTP để form nhận ra phản hồi thành công nhưng không đọc được.
       throw ApiException(
         httpStatus: response.statusCode ?? 0,
         code: 'INVALID_RESPONSE',

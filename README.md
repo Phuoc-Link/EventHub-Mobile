@@ -1,6 +1,6 @@
 # EventHub — Flutter Android
 
-Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. App hiện có luồng tài khoản, Khám phá, Chi tiết sự kiện và đăng ký theo buổi. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
+Ứng dụng quản lý và đăng ký sự kiện qua REST API EventHub. App có luồng tài khoản, Khám phá, Chi tiết, đăng ký theo buổi, tạo và xem sự kiện đã tạo. Application ID Android là `com.example.mobile`, tên hiển thị là **EventHub**.
 
 ## Chạy trên Android
 
@@ -39,7 +39,6 @@ APK debug ở `build/app/outputs/flutter-apk/app-debug.apk`. Đặt URL thật c
 | Emulator không kết nối `localhost` | Dùng `10.0.2.2` để truy cập máy chạy emulator. Kiểm tra port backend đúng theo `API_BASE_URL`. |
 | Android từ chối HTTP | Manifest chính khai báo `INTERNET`. Bản debug cho phép HTTP local. Bản release dùng HTTPS. |
 | Avatar trống | Kiểm tra URL công khai và `APP_URL` ở backend. App hiển thị biểu tượng thay thế khi ảnh thiếu hoặc tải lỗi. |
-| Flutter báo thiếu quyền tạo symlink của Windows | Với mục tiêu Android, đặt `$env:FLUTTER_WINDOWS = 'false'` trong phiên PowerShell trước khi chạy `flutter pub get`. |
 
 ## Thử Khám phá và Chi tiết sự kiện
 
@@ -64,6 +63,20 @@ Khi cần làm mới các mốc giờ của dữ liệu mẫu, chạy `php artis
 | `POST /schedules/{id}/registration` | Body rỗng. Server trả `201` khi đăng ký mới, `200` khi đăng ký lại hoặc yêu cầu đã được xử lý. |
 | `PATCH /schedules/{id}/registration` | JSON đúng `{"status":"da_huy_dang_ky"}`. |
 | `GET /me/registrations?page=1` | Phân trang theo sự kiện. Mỗi thẻ chỉ hiện các buổi còn đăng ký, kể cả buổi đã kết thúc hoặc sự kiện đã hủy. |
+
+## Thử tạo và xem sự kiện đã tạo
+
+1. Đăng nhập, bấm **+**, chọn một ảnh bìa JPG, PNG hoặc WebP. Xem trước ảnh rồi thử đổi hoặc xóa ảnh nếu cần.
+2. Điền tiêu đề, mô tả và hai buổi vào hai ngày khác nhau. Thử chọn ngày trước hôm nay và thử nhập một giờ đã qua trong hôm nay theo giờ Việt Nam. Mỗi buổi cần có sức chứa từ 1 đến 1.000.
+3. Bấm **Tạo sự kiện**. Kiểm tra thẻ mới có ảnh và đủ hai buổi trong **Quản lý sự kiện**. Mở **Khám phá** với bộ lọc **Sắp diễn ra** và ô tìm kiếm rỗng để thấy sự kiện mới.
+4. Nếu app báo **Chưa xác nhận được kết quả**, bấm **Kiểm tra sự kiện** để mở danh sách đã tạo. Đóng danh sách để quay về form với nội dung đã nhập. Chỉ gửi lại sau khi đã kiểm tra.
+
+| API | Yêu cầu |
+|---|---|
+| `GET /me/events?page=1` | Lấy danh sách sự kiện của tài khoản đang đăng nhập, gồm toàn bộ lịch của mỗi sự kiện. |
+| `POST /events` | Gửi JSON với `schedules` là mảng khi tạo không có ảnh. Khi có ảnh, gửi multipart với tệp `image` và một trường văn bản `schedules` chứa mảng JSON. |
+
+Ví dụ, nếu API trả `errors["schedules.0.capacity"]`, app hiển thị thông báo đầu tiên của trường đó ngay dưới ô **Sức chứa** của buổi đầu tiên trong form.
 
 ## Đối chiếu màn hình với UC01–UC17
 
@@ -101,7 +114,10 @@ Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chi
 | 2 | Chọn ngày gợi ý từ thẻ Khám phá khi ngày còn trong lịch. Nếu không, chọn buổi đầu tiên chưa kết thúc theo thứ tự server trả về. | Màn chi tiết khớp với buổi người dùng vừa xem trên thẻ. |
 | 3 | Khóa thao tác đăng ký của sự kiện đang gửi cho đến khi tải lại chi tiết. Làm mới Khám phá với bộ lọc hiện tại và làm mới Đã đăng ký. | Số chỗ và nút thao tác phản ánh dữ liệu mới từ server, kể cả khi người dùng khác vừa lấy chỗ cuối. |
 | 3 | Mở Chi tiết từ Đã đăng ký sẽ chọn sẵn buổi đầu tiên API trả về trong thẻ. | Đưa người dùng đến một buổi mình đã đăng ký. |
+| 4 | Sau khi tạo, mở Quản lý sự kiện và tải lại trang đầu của danh sách. Khám phá giữ bộ lọc và từ khóa hiện tại khi tải lại. | Người dùng thấy sự kiện mới và tiếp tục được truy vấn đang dùng. |
+| 4 | Dùng trình chọn ảnh hệ thống, yêu cầu giảm chiều rộng tối đa xuống 1.920 px và chất lượng xuống 85 nếu trình chọn hỗ trợ. Kiểm tra định dạng và giới hạn 5.120 KiB trên tệp sẽ gửi. | Ảnh có thể nhẹ hơn khi tải lên. App dùng định dạng nhận diện từ nội dung tệp. [Tài liệu image_picker](https://pub.dev/packages/image_picker) |
+| 4 | Tắt đích Windows Desktop trong cấu hình Flutter của dự án Android. | `flutter pub get` chạy trên Windows mà không cần quyền tạo liên kết thư mục cho plugin desktop. |
 
 ## Sai lệch API
 
-Chưa phát hiện sai lệch khi đối chiếu tài liệu backend cho luồng tài khoản, Khám phá, Chi tiết sự kiện và đăng ký theo buổi.
+Chưa phát hiện sai lệch khi đối chiếu tài liệu backend cho luồng tài khoản, Khám phá, Chi tiết, đăng ký theo buổi, tạo và xem sự kiện đã tạo.

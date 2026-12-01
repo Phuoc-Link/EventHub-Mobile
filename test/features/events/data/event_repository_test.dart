@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:mobile/core/constants/app_enums.dart';
 import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/features/events/data/event_repository.dart';
+import 'package:mobile/features/events/data/models/create_event_input.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockDio extends Mock implements Dio {}
@@ -70,6 +71,20 @@ final _detail = {
   'can_cancel_event': true,
   'can_delete': false,
 };
+
+const _createInput = CreateEventInput(
+  title: 'Hội thảo lập trình',
+  description: 'Học theo nhóm.',
+  schedules: [
+    CreateScheduleInput(
+      date: '15-12-2026',
+      startTime: '09:30:45',
+      endTime: '11:00:00',
+      location: 'Phòng A',
+      capacity: 20,
+    ),
+  ],
+);
 
 Map<String, dynamic> _page(Object? item, {String? next}) => {
   'data': [item],
@@ -169,6 +184,79 @@ void main() {
     // Buổi đại diện do backend chọn có thể nằm ngoài khoảng lọc.
     expect(page.items.single.representativeSchedule.date, '15-12-2026');
     verify(() => dio.get<Object?>('/events', queryParameters: query)).called(1);
+  });
+
+  test('my events reads schedules and owner flags from its own page', () async {
+    when(
+      () => dio.get<Object?>('/me/events', queryParameters: {'page': 2}),
+    ).thenAnswer(
+      (_) async => _response('/me/events', 200, {
+        ..._page({
+          ..._summaryFields,
+          'schedules': [_schedule],
+          'can_edit': false,
+          'can_cancel_event': false,
+          'can_delete': true,
+        }),
+        'meta': {'current_page': 2, 'per_page': 9, 'last_page': 2, 'total': 12},
+      }),
+    );
+
+    final page = await repository.myEvents(page: 2);
+    final event = page.items.single;
+
+    expect(page.currentPage, 2);
+    expect(page.next, isNull);
+    expect(event.id, 12);
+    expect(event.imageUrl, isNull);
+    expect(event.schedules.single.id, 21);
+    expect(event.schedules.single.startTime, '09:30:45');
+    expect(event.canEdit, isFalse);
+    expect(event.canCancelEvent, isFalse);
+    expect(event.canDelete, isTrue);
+  });
+
+  test('create posts to the collection and decodes the new event', () async {
+    when(() => dio.post<Object?>('/events', data: any(named: 'data')))
+        .thenAnswer((_) async => _response('/events', 201, {'data': _detail}));
+
+    final detail = await repository.create(_createInput);
+
+    expect(detail.id, 12);
+    expect(detail.schedules.map((schedule) => schedule.id), [21, 22]);
+    verify(() => dio.post<Object?>('/events', data: any(named: 'data')))
+        .called(1);
+  });
+
+  test('create preserves validation field paths and does not retry', () async {
+    final response = _response('/events', 422, {
+      'code': 'VALIDATION_FAILED',
+      'message': 'Dữ liệu không hợp lệ.',
+      'errors': {
+        'schedules.0.capacity': ['Sức chứa phải từ 1 đến 1.000.'],
+      },
+    });
+    when(() => dio.post<Object?>('/events', data: any(named: 'data')))
+        .thenThrow(
+          DioException.badResponse(
+            requestOptions: response.requestOptions,
+            statusCode: 422,
+            response: response,
+          ),
+        );
+
+    await expectLater(
+      repository.create(_createInput),
+      throwsA(
+        isA<ApiException>()
+            .having((error) => error.code, 'code', 'VALIDATION_FAILED')
+            .having((error) => error.fieldErrors, 'fieldErrors', {
+              'schedules.0.capacity': ['Sức chứa phải từ 1 đến 1.000.'],
+            }),
+      ),
+    );
+    verify(() => dio.post<Object?>('/events', data: any(named: 'data')))
+        .called(1);
   });
 
   test(

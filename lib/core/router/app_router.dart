@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/events/presentation/screens/event_detail_screen.dart';
+import '../../features/events/presentation/screens/event_form_screen.dart';
 import '../../features/events/presentation/screens/explore_screen.dart';
+import '../../features/events/presentation/screens/my_events_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/registrations/presentation/screens/my_registrations_screen.dart';
-import '../constants/app_strings.dart';
 import 'main_shell.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -60,8 +60,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/manage',
-                builder: (_, _) =>
-                    const _TabPlaceholder(icon: Icons.event_note_outlined),
+                builder: (_, _) => const MyEventsScreen(),
               ),
             ],
           ),
@@ -75,6 +74,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(path: '/events/new', builder: (_, _) => const EventFormScreen()),
       GoRoute(
         path: '/events/:eventId',
         builder: (_, route) => EventDetailScreen(
@@ -95,31 +95,3 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return router;
 });
-
-class _TabPlaceholder extends StatelessWidget {
-  const _TabPlaceholder({required this.icon});
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 40, color: theme.colorScheme.primary),
-            const SizedBox(height: 12),
-            Text(
-              AppStrings.tabComingSoon,
-              style: theme.textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
