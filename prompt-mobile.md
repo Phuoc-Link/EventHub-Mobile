@@ -3,7 +3,7 @@
 Ứng dụng di động cho đề tài niên luận "Ứng dụng quản lý và đăng ký sự kiện". Ứng dụng là công cụ chung, không gắn với một trường: không dùng chữ "sinh viên", mã số sinh viên, logo hay tên trường trong giao diện, văn bản và dữ liệu mẫu của app. Backend Laravel đã hoàn thành. Ứng dụng này chỉ là client của REST API đó. Quy tắc làm việc nằm trong `AGENTS.md`. Giao diện triển khai theo mục 12. Không có mockup đi kèm; nếu người dùng đính kèm ảnh thiết kế thì ảnh đó được ưu tiên khi khác với mục 12.
 
 ## 1. Phạm vi
-Làm UC01–UC17 trên Android. Nguồn tài liệu: ưu tiên bản chép cục bộ trong `../backend/` nếu có; nếu không có thì dùng các liên kết dưới đây; nếu không mở được liên kết (ví dụ repo private) thì báo người dùng đính kèm file, không đoán nội dung. Dùng số hiệu UC theo [PHAM-VI.md của backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/PHAM-VI.md). Đối chiếu endpoint và cấu trúc JSON với [README backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/README.md) và [routes/api.php](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/routes/api.php). Quy tắc nghiệp vụ theo mục 3 của [prompt-backend.md](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/prompt-backend.md).
+Làm UC01–UC18 trên Android. Nguồn tài liệu: ưu tiên bản chép cục bộ trong `../backend/` nếu có; nếu không có thì dùng các liên kết dưới đây; nếu không mở được liên kết (ví dụ repo private) thì báo người dùng đính kèm file, không đoán nội dung. Dùng số hiệu UC theo [PHAM-VI.md của backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/PHAM-VI.md). Đối chiếu endpoint và cấu trúc JSON với [README backend](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/README.md) và [routes/api.php](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/routes/api.php). Quy tắc nghiệp vụ theo mục 3 của [prompt-backend.md](https://github.com/Phuoc-Link/EventHub-Backend/blob/main/prompt-backend.md).
 
 Phạm vi chức năng gồm các nhóm sau.
 - Tài khoản: đăng ký, đăng nhập, đăng xuất, xem và sửa hồ sơ (kèm ảnh đại diện).
@@ -138,6 +138,7 @@ Mã 409 (hiện `message` của máy chủ, kèm hành động):
 - `Schedule` trong chi tiết và danh sách cá nhân gồm `id`, `date`, `start_time`, `end_time`, `location`, `capacity`, `registered_count`, `remaining_slots`, `status`, `my_registration`, `can_register`, `can_cancel_registration`. `my_registration` là `null` nếu người dùng chưa từng đăng ký buổi đó. Nếu đã từng đăng ký rồi hủy thì là bản ghi có `status = da_huy_dang_ky`, không phải `null`. Chỉ hiện nhãn **Đã đăng ký** khi `status = da_dang_ky`. Buổi đã hủy đăng ký mà `can_register = true` thì nút là **Đăng ký lại**.
 - `Schedule.google_place_id` là mã địa điểm Google tùy chọn, có thể `null`. Chấp nhận phản hồi cũ thiếu trường. `location` là địa chỉ và chỉ dẫn do chủ sự kiện cung cấp, hiển thị trực tiếp cho người tham dự.
 - `Registration` gồm `id`, `schedule_id`, `status`, `registered_at`, `cancelled_at`. `cancelled_at` là `null` khi đăng ký còn hiệu lực.
+- `Notification` gồm `id`, `type`, `message`, `schedule_id?`, `event_id?`, `created_at`, `read_at?`. `read_at = null` nghĩa là chưa đọc. `type` gồm `schedule_registered`, `event_cancelled`, `schedule_updated`.
 - `Participant` gồm `id`, `user{id,full_name,email}`, `registered_at`.
 
 | Loại | Mã | Nhãn |
@@ -176,7 +177,9 @@ Model bỏ qua trường dư và chấp nhận `null` ở các trường hợp l
 11. **Người đăng ký:** `GET /schedules/{id}/registrations`, phân trang, hiển thị bảng họ tên, email, thời điểm đăng ký và tổng số ở góc trên bên phải theo mục 12.5. Chỉ chủ sự kiện thấy nút vào màn này.
 12. **Hồ sơ:** hiển thị hồ sơ từ `GET /me`. Dùng `PATCH /me` với JSON để sửa họ tên (`full_name`, 2–100 ký tự), địa chỉ (`address`, tối đa 255 ký tự) hoặc xóa ảnh (`remove_avatar: true`). Dùng `address: null` trong JSON để xóa địa chỉ. Khi tải ảnh mới, dùng `POST /me` với multipart và trường file `avatar` (có thể kèm `_method=PATCH`). Avatar áp dụng cùng giới hạn loại tệp và dung lượng với ảnh bìa. Trường bỏ qua giữ nguyên giá trị. Sau khi lưu, cập nhật người dùng trong `auth_provider`. Đặt nút **Đăng xuất** trong tab Hồ sơ từ GĐ1. Sau khi xác nhận, gọi `POST /logout` với body rỗng và xóa token cục bộ kể cả khi API báo lỗi.
 
-Các màn trên phải phủ đủ UC01–UC17. Ở GĐ1, lập bảng đối chiếu màn hình ↔ UC theo `PHAM-VI.md` và đưa vào README mobile.
+13. **Thông báo trong app:** chuông cạnh ảnh đại diện mở danh sách `GET /notifications?page=...`. Số chưa đọc từ `GET /notifications/unread-count`, lấy lại khi mở app, quay lại app hoặc mở chuông. Danh sách mới nhất trước, hỗ trợ phân trang và làm mới. Khi bấm thông báo đăng ký hoặc đổi lịch còn đủ mã đích, gọi `PATCH /notifications/{id}/read` để đánh dấu đã đọc và lấy liên kết hiện tại. Chỉ mở sự kiện và chọn buổi nếu phản hồi vẫn còn đủ mã đích. Thông báo hủy và thông báo mất buổi chỉ hiển thị nội dung. Nút **Đánh dấu tất cả đã đọc** gọi `PATCH /notifications/read-all` và cập nhật số chưa đọc.
+
+Các màn trên phải phủ đủ UC01–UC18. Bảng đối chiếu màn hình ↔ UC theo `PHAM-VI.md` nằm trong README mobile.
 
 ## 7. Quy tắc trải nghiệm
 - Mọi màn dữ liệu có đủ 3 trạng thái: đang tải (skeleton hoặc vòng quay), rỗng (có hướng dẫn), lỗi (thông báo + "Thử lại").
@@ -250,6 +253,7 @@ Triển khai theo bố cục, thứ tự thành phần và nhãn tiếng Việt 
 ### 12.2. Thanh trên cùng và thanh điều hướng
 
 - Ở bốn tab chính, thanh trên cùng có logo và tên **EventHub** bên trái, ảnh đại diện tròn 34 dp của người đang đăng nhập bên phải, cùng một hàng. Chạm ảnh để mở **Hồ sơ**. Lấy ảnh từ `avatar_url` của tài khoản hiện tại, cập nhật ngay sau khi lưu hồ sơ. Dùng ảnh thay thế khi thiếu hoặc tải lỗi.
+- Đặt chuông **Thông báo** ngay bên trái ảnh đại diện. Chỉ hiện số trên chuông khi còn thông báo chưa đọc. Danh sách có nhãn chưa đọc, thời điểm gửi và nút **Đánh dấu tất cả đã đọc**.
 - Thanh dưới có năm vị trí theo thứ tự **Khám phá** → **Đã đăng ký** → nút **+** → biểu tượng **Quản lý sự kiện** → **Hồ sơ**. Bốn vị trí là tab, nút **+** là thao tác mở form. Đặt nút tím khoảng 52 × 48 dp ở chính giữa thanh, dùng nhãn trợ năng **Tạo sự kiện**. Mục Quản lý có biểu tượng kèm chữ ngắn **Quản lý** như ba mục còn lại, nhãn trợ năng **Quản lý sự kiện**. Không dùng chữ **Sự kiện của tôi**. Trang Quản lý có dòng tiêu đề nhỏ **Quản lý sự kiện** phía trên danh sách. Khám phá và Đã đăng ký không có tiêu đề lớn trong nội dung. Nút **+** không phải một nhánh của `StatefulShellRoute`: ánh xạ chỉ số trên thanh sang chỉ số nhánh, và chạm **+** chỉ mở form, không đổi tab đang chọn. Ở GĐ1 nút **+** đã hiển thị nhưng chưa mở form.
 - Màn chi tiết, người đăng ký và các form mở từ tab dùng nút quay lại. Đặt thanh dưới và thanh thao tác chi tiết trong `SafeArea` để chừa vùng điều hướng hệ thống.
 

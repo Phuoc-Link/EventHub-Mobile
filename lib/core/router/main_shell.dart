@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/notifications/presentation/providers/notifications_provider.dart';
 import '../constants/app_strings.dart';
+import '../constants/notification_strings.dart';
 import '../widgets/account_avatar.dart';
 import '../widgets/eventhub_logo.dart';
 
@@ -42,6 +44,7 @@ class MainShell extends ConsumerWidget {
           ],
         ),
         actions: [
+          const _NotificationButton(),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton(
@@ -78,6 +81,53 @@ class MainShell extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NotificationButton extends ConsumerStatefulWidget {
+  const _NotificationButton();
+
+  @override
+  ConsumerState<_NotificationButton> createState() =>
+      _NotificationButtonState();
+}
+
+class _NotificationButtonState extends ConsumerState<_NotificationButton> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Khi quay lại app, tải số mới vì người dùng khác có thể vừa thao tác.
+    _lifecycle = AppLifecycleListener(onResume: _refreshCount);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _refreshCount() => ref.invalidate(unreadNotificationCountProvider);
+
+  @override
+  Widget build(BuildContext context) {
+    final count = ref
+        .watch(unreadNotificationCountProvider)
+        .when(data: (value) => value, loading: () => 0, error: (_, _) => 0);
+    return IconButton(
+      tooltip: NotificationStrings.title,
+      onPressed: () {
+        _refreshCount();
+        context.push('/notifications');
+      },
+      icon: Badge.count(
+        count: count,
+        maxCount: 99,
+        isLabelVisible: count > 0,
+        child: const Icon(Icons.notifications_outlined),
       ),
     );
   }

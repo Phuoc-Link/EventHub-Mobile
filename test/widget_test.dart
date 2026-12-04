@@ -9,6 +9,7 @@ import 'package:mobile/core/constants/app_strings.dart';
 import 'package:mobile/core/constants/event_form_strings.dart';
 import 'package:mobile/core/constants/explore_strings.dart';
 import 'package:mobile/core/constants/my_events_strings.dart';
+import 'package:mobile/core/constants/notification_strings.dart';
 import 'package:mobile/core/constants/profile_strings.dart';
 import 'package:mobile/core/constants/registration_strings.dart';
 import 'package:mobile/core/network/api_exception.dart';
@@ -20,6 +21,8 @@ import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/events/data/event_repository.dart';
 import 'package:mobile/features/events/data/models/event_summary.dart';
 import 'package:mobile/features/events/data/models/my_event_summary.dart';
+import 'package:mobile/features/notifications/data/notification_item.dart';
+import 'package:mobile/features/notifications/data/notification_repository.dart';
 import 'package:mobile/features/registrations/data/models/registered_event.dart';
 import 'package:mobile/features/registrations/data/registration_repository.dart';
 import 'package:mocktail/mocktail.dart';
@@ -29,6 +32,8 @@ class _Repository extends Mock implements AuthRepository {}
 class _EventRepository extends Mock implements EventRepository {}
 
 class _RegistrationRepository extends Mock implements RegistrationRepository {}
+
+class _Notifications extends Mock implements NotificationRepository {}
 
 class _MemoryTokenStorage extends TokenStorage {
   _MemoryTokenStorage(this.value);
@@ -58,9 +63,14 @@ Future<void> _openApp(
   _MemoryTokenStorage storage, {
   _EventRepository? eventRepository,
   _RegistrationRepository? registrations,
+  _Notifications? notificationRepository,
   bool waitForData = true,
 }) async {
   final events = eventRepository ?? _EventRepository();
+  final notifications = notificationRepository ?? _Notifications();
+  if (notificationRepository == null) {
+    when(notifications.unreadCount).thenAnswer((_) async => 0);
+  }
   if (eventRepository == null) {
     when(() => events.discover(page: 1, query: ''))
         .thenAnswer((_) async => _emptyPage<EventSummary>());
@@ -74,6 +84,7 @@ Future<void> _openApp(
         tokenStorageProvider.overrideWithValue(storage),
         authRepositoryProvider.overrideWithValue(repository),
         eventRepositoryProvider.overrideWithValue(events),
+        notificationRepositoryProvider.overrideWithValue(notifications),
         if (registrations != null)
           registrationRepositoryProvider.overrideWithValue(registrations),
       ],
@@ -93,6 +104,37 @@ PageResult<T> _emptyPage<T>() => PageResult(
 );
 
 void main() {
+  testWidgets('the top bell shows the unread count and opens notifications', (
+    tester,
+  ) async {
+    final auth = _Repository();
+    final notifications = _Notifications();
+    when(auth.me).thenAnswer((_) async => _user);
+    when(notifications.unreadCount).thenAnswer((_) async => 2);
+    when(() => notifications.list(page: 1))
+        .thenAnswer((_) async => _emptyPage<NotificationItem>());
+    await _openApp(
+      tester,
+      auth,
+      _MemoryTokenStorage('stored-test-session'),
+      notificationRepository: notifications,
+    );
+
+    final bell = find.byTooltip(NotificationStrings.title);
+    expect(find.descendant(of: bell, matching: find.text('2')), findsOneWidget);
+    expect(
+      tester.getCenter(bell).dx,
+      lessThan(tester.getCenter(find.byTooltip(AppStrings.profile)).dx),
+    );
+    await tester.tap(bell);
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(AppBar, NotificationStrings.title),
+      findsOneWidget,
+    );
+    verify(() => notifications.list(page: 1)).called(1);
+  });
+
   testWidgets(
     'restores a session and logs out even when the server is offline',
     (tester) async {

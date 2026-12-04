@@ -128,9 +128,18 @@ Ví dụ, nếu API trả `errors["schedules.0.capacity"]`, app hiển thị th�
 | `PATCH /me` | JSON gồm các trường thay đổi. `address: null` xóa địa chỉ, `remove_avatar: true` xóa ảnh. |
 | `POST /me` | Khi thay ảnh, gửi multipart có `_method=PATCH`, tệp `avatar` và các trường văn bản đã đổi. Ảnh tối đa 5.120 KiB. |
 
-## Đối chiếu màn hình với UC01–UC17
+## Thử thông báo trong app
 
-Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chiếu-chức-năng-uc01uc17). Mốc ở cột cuối là giai đoạn thực hiện.
+1. Chạy migration mới trên backend. Dùng một tài khoản tham gia đăng ký buổi, rồi mở **chuông cạnh ảnh đại diện** ở tài khoản chủ để xem thông báo đăng ký.
+2. Chủ sửa giờ hoặc địa điểm của buổi vừa có người đăng ký. Người tham gia mở chuông và bấm thông báo để xem buổi được sửa.
+3. Chủ hủy sự kiện. Mỗi người còn đăng ký nhận một thông báo hủy có thể đọc trong danh sách. Dùng **Đánh dấu tất cả đã đọc** để cập nhật số trên chuông.
+4. Sau khi toàn bộ người tham gia hủy đăng ký và chủ xóa sự kiện, kiểm tra lịch sử thông báo vẫn đọc được. Các thông báo có buổi đã bị xóa hiển thị dưới dạng nội dung.
+
+Số chưa đọc lấy khi mở app, quay lại app hoặc mở chuông. Kéo xuống ở danh sách thông báo để làm mới.
+
+## Đối chiếu màn hình với UC01–UC18
+
+Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chiếu-chức-năng-uc01uc18). Mốc ở cột cuối là giai đoạn thực hiện.
 
 | UC | Chức năng | Màn hình hoặc vị trí | Giai đoạn |
 |---|---|---|---|
@@ -151,6 +160,7 @@ Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chi
 | UC15 | Xem hồ sơ | Hồ sơ | 1 |
 | UC16 | Cập nhật hồ sơ | Sửa hồ sơ | 6 |
 | UC17 | Xóa sự kiện đã hủy | Chi tiết sự kiện | 5 |
+| UC18 | Xem và đánh dấu thông báo | Chuông trên thanh EventHub, màn Thông báo | Bổ sung |
 
 ## Quyết định phát sinh
 

@@ -4,7 +4,7 @@
 
 ## 1. Nguồn sự thật
 - Hợp đồng API: ưu tiên `../backend/README.md` và `prompt-backend.md` (mục 3, 6, 8) nếu có trên máy; không có thì dùng repo `Phuoc-Link/EventHub-Backend`. Không mở được thì báo người dùng đính kèm file, không đoán. Quy tắc nghiệp vụ ở mục 3 là chuẩn.
-- Phạm vi: chỉ UC01–UC17 (số hiệu theo `PHAM-VI.md`). Không thêm QR, thông báo đẩy, điểm rèn luyện, đồng bộ lịch.
+- Phạm vi: UC01–UC18 (số hiệu theo `PHAM-VI.md`). Thông báo hiển thị trong app. QR, thông báo đẩy, điểm rèn luyện và đồng bộ lịch nằm ngoài phạm vi hiện tại.
 - Đây là ứng dụng quản lý và đăng ký sự kiện nói chung: giao diện không nhắc "sinh viên" hay tên trường.
 - Nếu API khác tài liệu hoặc thiếu trường, ghi vào mục "Sai lệch API" và hỏi người dùng. Khi người dùng duyệt thay đổi liên quan đến cả hai phần, đọc thêm `backend/AGENTS.md` và cập nhật hợp đồng ở cả hai dự án.
 
@@ -22,6 +22,7 @@
 - Không dùng `print`; dùng `debugPrint` có điều kiện hoặc logger nhỏ, không log token và mật khẩu.
 - Mọi thao tác ghi: khóa nút khi đang gửi, không gửi hai lần.
 - Tìm địa điểm qua API EventHub. Form giữ phần địa chỉ do chủ nhập và mã địa điểm tùy chọn. Hiển thị nguồn Google Maps cạnh gợi ý và bảo toàn ô nhập tay khi gợi ý lỗi.
+- Làm mới danh sách và số chưa đọc theo phiên hiện tại. Kiểm thử thông báo hủy chỉ hiển thị nội dung và thông báo của buổi đã xóa vẫn đọc được.
 
 ## 4. Báo cáo cuối mỗi giai đoạn
 Dùng đúng nhãn, chỉ ghi nhãn nào đã thật sự làm:
