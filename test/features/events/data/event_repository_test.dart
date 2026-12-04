@@ -58,6 +58,7 @@ final _detail = {
     {
       ..._schedule,
       'id': 22,
+      'google_place_id': 'place-room-b',
       'date': '16-12-2026',
       'status': 'trang_thai_moi',
       'my_registration': {
@@ -117,6 +118,34 @@ void main() {
     dio = _MockDio();
     repository = EventRepository(dio);
   });
+
+  test(
+    'autocomplete sends the query in JSON and parses Google suggestions',
+    () async {
+      when(
+        () => dio.post<Object?>(
+          '/places/autocomplete',
+          data: {'query': 'Nhà văn'},
+          cancelToken: null,
+        ),
+      ).thenAnswer(
+        (_) async => _response('/places/autocomplete', 200, {
+          'data': [
+            {
+              'place_id': 'place-venue-a',
+              'main_text': 'Nhà văn hóa',
+              'secondary_text': 'Cần Thơ',
+            },
+          ],
+        }),
+      );
+
+      final result = (await repository.autocompletePlaces('Nhà văn')).single;
+      expect(result.placeId, 'place-venue-a');
+      expect(result.mainText, 'Nhà văn hóa');
+      expect(result.secondaryText, 'Cần Thơ');
+    },
+  );
 
   test('discovery parses its own schedule and pagination metadata', () async {
     const next = 'https://example.test/api/v1/events?page=2';
@@ -357,6 +386,8 @@ void main() {
       expect(detail.canCancelEvent, isTrue);
       expect(detail.canDelete, isFalse);
       expect(schedules.map((schedule) => schedule.id), [21, 22]);
+      expect(schedules.first.googlePlaceId, isNull);
+      expect(schedules.last.googlePlaceId, 'place-room-b');
       expect(schedules.first.myRegistration, isNull);
       expect(schedules.first.registeredCount, 5);
       expect(schedules.first.remainingSlots, 15);

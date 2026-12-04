@@ -77,6 +77,8 @@ abstract final class AppStrings {
   static const aboutEvent = 'Giới thiệu sự kiện';
   static const eventOrganizer = 'Người tổ chức';
   static const noEventSchedules = 'Sự kiện chưa có lịch trình.';
+  static const openDirections = 'Chỉ đường';
+  static const directionsUnavailable = 'Không mở được Google Maps.';
   static const eventNotFound = 'Không tìm thấy sự kiện.';
   static const readFailed = 'Không tải được dữ liệu.';
   static const goBack = 'Quay lại';

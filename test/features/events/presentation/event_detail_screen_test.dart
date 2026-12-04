@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -107,6 +108,7 @@ const _cancelledRegistration = RegistrationModel(
 ScheduleModel _bookable({
   RegistrationModel? registration,
   bool eventCancelled = false,
+  String? googlePlaceId,
 }) {
   final active = registration?.status == RegistrationStatus.active;
   return ScheduleModel(
@@ -115,6 +117,7 @@ ScheduleModel _bookable({
     startTime: _full.startTime,
     endTime: _full.endTime,
     location: _full.location,
+    googlePlaceId: googlePlaceId,
     capacity: 5,
     registeredCount: active ? 1 : 0,
     remainingSlots: active ? 4 : 5,
@@ -224,6 +227,38 @@ Future<void> _showOwnerActions(WidgetTester tester) async {
 
 void main() {
   setUpAll(() => initializeDateFormatting('vi'));
+
+  testWidgets('opens directions only for the selected linked schedule', (
+    tester,
+  ) async {
+    const channel = MethodChannel('com.example.mobile/maps');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final repository = _Repository();
+    final linked = _bookable(googlePlaceId: 'ChIJ_eventhub_13');
+    when(() => repository.detail(7))
+        .thenAnswer((_) async => _event(schedules: [_past, linked]));
+    await _show(tester, repository, fromSchedule: _past.id);
+    expect(find.text(AppStrings.openDirections), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '06/12'));
+    await tester.pumpAndSettle();
+    final directions = find.text(AppStrings.openDirections);
+    await tester.ensureVisible(directions);
+    await tester.tap(directions);
+    await tester.pumpAndSettle();
+
+    expect(calls.single.method, 'openDirections');
+    expect(calls.single.arguments, {
+      'destination': linked.location,
+      'placeId': linked.googlePlaceId,
+    });
+  });
 
   testWidgets('chọn ngày trên thẻ rồi cập nhật lịch và thanh cuối', (
     tester,

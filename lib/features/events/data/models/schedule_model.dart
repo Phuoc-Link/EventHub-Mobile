@@ -9,6 +9,7 @@ class ScheduleModel {
     required this.startTime,
     required this.endTime,
     required this.location,
+    this.googlePlaceId,
     required this.capacity,
     required this.registeredCount,
     required this.remainingSlots,
@@ -36,12 +37,18 @@ class ScheduleModel {
       DateFormatter.parseApiDate(date);
       DateFormatter.parseApiTime(startTime);
       DateFormatter.parseApiTime(endTime);
+      final googlePlaceId = switch (json['google_place_id']) {
+        null => null,
+        final String id => id,
+        _ => throw const FormatException('Invalid Google place ID.'),
+      };
       return ScheduleModel(
         id: id,
         date: date,
         startTime: startTime,
         endTime: endTime,
         location: location,
+        googlePlaceId: googlePlaceId,
         capacity: capacity,
         registeredCount: registeredCount,
         remainingSlots: remainingSlots,
@@ -61,6 +68,7 @@ class ScheduleModel {
   final String startTime;
   final String endTime;
   final String location;
+  final String? googlePlaceId;
   final int capacity;
   final int registeredCount;
   final int remainingSlots;

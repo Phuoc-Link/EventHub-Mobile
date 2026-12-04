@@ -17,6 +17,7 @@ abstract final class EventFormFieldStrings {
   static const endTime = 'Giờ kết thúc';
   static const chooseTime = 'Chọn giờ';
   static const location = 'Địa điểm';
+  static const locationHint = 'Nhập địa chỉ, phòng hoặc cổng vào';
   static const capacity = 'Sức chứa';
   static const removeDate = 'Bỏ ngày';
 }

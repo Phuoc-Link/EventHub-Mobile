@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -453,8 +454,31 @@ class _ScheduleDaysState extends State<_ScheduleDays> {
 class _ScheduleOverview extends StatelessWidget {
   const _ScheduleOverview({required this.schedule, this.onViewParticipants});
 
+  static const _maps = MethodChannel('com.example.mobile/maps');
+
   final ScheduleModel schedule;
   final VoidCallback? onViewParticipants;
+
+  Future<void> _openDirections(BuildContext context, String placeId) async {
+    try {
+      final opened = await _maps.invokeMethod<bool>('openDirections', {
+        'destination': schedule.location,
+        'placeId': placeId,
+      });
+      if (opened == true) return;
+    } on PlatformException {
+      // Android có thể không có ứng dụng nào mở được liên kết.
+    } on MissingPluginException {
+      // Giao thức mở chỉ đường chỉ đăng ký trên Android.
+    }
+    if (context.mounted) {
+      ToastHelper.show(
+        context,
+        AppStrings.directionsUnavailable,
+        type: ToastType.error,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -484,6 +508,12 @@ class _ScheduleOverview extends StatelessWidget {
             ),
             _ScheduleFact(icon: Icons.schedule_outlined, text: '$start – $end'),
             _ScheduleFact(icon: Icons.place_outlined, text: schedule.location),
+            if (schedule.googlePlaceId case final placeId?)
+              TextButton.icon(
+                onPressed: () => _openDirections(context, placeId),
+                icon: const Icon(Icons.directions_outlined),
+                label: const Text(AppStrings.openDirections),
+              ),
             _ScheduleFact(
               icon: Icons.groups_outlined,
               text: AppStrings.registrationCount(

@@ -20,6 +20,7 @@ final class CreateScheduleInput {
     required this.startTime,
     required this.endTime,
     required this.location,
+    this.googlePlaceId,
     required this.capacity,
   });
 
@@ -27,6 +28,7 @@ final class CreateScheduleInput {
   final String startTime;
   final String endTime;
   final String location;
+  final String? googlePlaceId;
   final int capacity;
 
   Map<String, Object> toJson() => {
@@ -34,6 +36,7 @@ final class CreateScheduleInput {
     'start_time': startTime,
     'end_time': endTime,
     'location': location,
+    'google_place_id': ?googlePlaceId,
     'capacity': capacity,
   };
 }

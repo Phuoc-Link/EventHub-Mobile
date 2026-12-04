@@ -17,12 +17,14 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/create_event_input.dart';
 import '../../data/models/event_detail.dart';
 import '../../data/models/event_image.dart';
+import '../../data/models/place_suggestion.dart';
 import '../../data/models/schedule_model.dart';
 import '../../data/models/update_event_input.dart';
 import '../providers/event_detail_provider.dart';
 import '../providers/event_form_provider.dart';
 import '../providers/my_events_provider.dart';
 import '../widgets/image_picker_field.dart';
+import '../widgets/place_search_sheet.dart';
 import '../widgets/schedule_form_tile.dart';
 import 'my_events_screen.dart';
 
@@ -104,7 +106,7 @@ class _EventForm extends ConsumerStatefulWidget {
 
 class _EventFormScreenState extends ConsumerState<_EventForm> {
   static final _scheduleField = RegExp(
-    r'^schedules\.(\d+)(?:\.(id|date|start_time|end_time|location|capacity))?$',
+    r'^schedules\.(\d+)(?:\.(id|date|start_time|end_time|location|google_place_id|capacity))?$',
   );
 
   final _schedules = [_ScheduleDraft()];
@@ -332,6 +334,7 @@ class _EventFormScreenState extends ConsumerState<_EventForm> {
         startTime: schedule.start,
         endTime: schedule.end,
         location: schedule.location,
+        hasGooglePlace: schedule.googlePlaceId != null,
         capacity: schedule.capacity,
         enabled: editing && !schedule.readOnly,
         readOnly: schedule.readOnly,
@@ -356,8 +359,17 @@ class _EventFormScreenState extends ConsumerState<_EventForm> {
         }),
         onEndTimeChanged: (value) =>
             _change('$key.end_time', () => schedule.end = value),
-        onLocationChanged: (value) =>
-            _change('$key.location', () => schedule.location = value),
+        onLocationChanged: (value) => _change('$key.location', () {
+          schedule.location = value;
+          _errors.remove('$key.google_place_id');
+        }),
+        onFindGooglePlace: schedule.readOnly
+            ? null
+            : () => _pickGooglePlace(schedule),
+        onUnlinkGooglePlace: () => _change(
+          '$key.google_place_id',
+          () => schedule.selectGooglePlace(null),
+        ),
         onCapacityChanged: (value) =>
             _change('$key.capacity', () => schedule.capacity = value),
         onRemove:
@@ -367,6 +379,24 @@ class _EventFormScreenState extends ConsumerState<_EventForm> {
             ? () => _removeSchedule(schedule)
             : null,
       ),
+    );
+  }
+
+  Future<void> _pickGooglePlace(_ScheduleDraft schedule) async {
+    FocusScope.of(context).unfocus();
+    final selection = await showModalBottomSheet<PlaceSuggestion>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const PlaceSearchSheet(),
+    );
+    if (!mounted || selection == null) return;
+    final index = _schedules.indexOf(schedule);
+    if (index < 0 || schedule.readOnly) return;
+
+    _change(
+      'schedules.$index.google_place_id',
+      () => schedule.selectGooglePlace(selection.placeId),
     );
   }
 
@@ -514,6 +544,9 @@ class _EventFormScreenState extends ConsumerState<_EventForm> {
                           UpdateScheduleInput(
                             id: schedule.source?.id,
                             values: schedule.toInput(),
+                            clearGooglePlace:
+                                schedule.source?.googlePlaceId != null &&
+                                schedule.googlePlaceId == null,
                           ),
                       ]
                     : null,
@@ -825,6 +858,23 @@ class _ScheduleDraft {
   TimeOfDay? end;
   String location = '';
   String capacity = '';
+  bool _changedGooglePlace = false;
+  String? _selectedGooglePlace;
+
+  String? get googlePlaceId {
+    if (_changedGooglePlace) return _selectedGooglePlace;
+    final original = source;
+    // Nếu sửa địa chỉ cũ, cần chọn lại nơi chỉ đường để hai giá trị khớp nhau.
+    if (original != null && location.trim() == original.location.trim()) {
+      return original.googlePlaceId;
+    }
+    return null;
+  }
+
+  void selectGooglePlace(String? placeId) {
+    _changedGooglePlace = true;
+    _selectedGooglePlace = placeId;
+  }
 
   bool get hasChanges {
     final original = source;
@@ -833,6 +883,7 @@ class _ScheduleDraft {
           start != null ||
           end != null ||
           location.isNotEmpty ||
+          googlePlaceId != null ||
           capacity.isNotEmpty;
     }
     return date == null ||
@@ -842,6 +893,7 @@ class _ScheduleDraft {
         end == null ||
         _apiTime(end!, original.endTime) != original.endTime ||
         location.trim() != original.location.trim() ||
+        googlePlaceId != original.googlePlaceId ||
         parsedCapacity != original.capacity;
   }
 
@@ -925,6 +977,7 @@ class _ScheduleDraft {
         startTime: original.startTime,
         endTime: original.endTime,
         location: original.location,
+        googlePlaceId: original.googlePlaceId,
         capacity: original.capacity,
       );
     }
@@ -935,6 +988,7 @@ class _ScheduleDraft {
       location: original != null && location.trim() == original.location.trim()
           ? original.location
           : location.trim(),
+      googlePlaceId: googlePlaceId,
       capacity: parsedCapacity!,
     );
   }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/event_form_field_strings.dart';
 import '../../../../core/constants/event_form_strings.dart';
+import '../../../../core/constants/place_search_strings.dart';
 import '../../../../core/utils/date_formatter.dart';
 
 class ScheduleFormTile extends StatelessWidget {
@@ -18,6 +19,9 @@ class ScheduleFormTile extends StatelessWidget {
     required this.onLocationChanged,
     required this.onCapacityChanged,
     this.onRemove,
+    this.hasGooglePlace = false,
+    this.onFindGooglePlace,
+    this.onUnlinkGooglePlace,
     this.errors = const {},
     this.enabled = true,
     this.readOnly = false,
@@ -35,6 +39,9 @@ class ScheduleFormTile extends StatelessWidget {
   final ValueChanged<String> onLocationChanged;
   final ValueChanged<String> onCapacityChanged;
   final VoidCallback? onRemove;
+  final bool hasGooglePlace;
+  final VoidCallback? onFindGooglePlace;
+  final VoidCallback? onUnlinkGooglePlace;
   final Map<String, String> errors;
   final bool enabled;
   final bool readOnly;
@@ -147,12 +154,46 @@ class ScheduleFormTile extends StatelessWidget {
               enabled: enabled,
               decoration: InputDecoration(
                 labelText: EventFormFieldStrings.location,
+                hintText: EventFormFieldStrings.locationHint,
                 errorText: errors['location'],
               ),
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.next,
               onChanged: onLocationChanged,
             ),
+            if (hasGooglePlace)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  PlaceSearchStrings.linked,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+            if (onFindGooglePlace != null)
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: enabled ? onFindGooglePlace : null,
+                    icon: const Icon(Icons.place_outlined),
+                    label: Text(
+                      hasGooglePlace
+                          ? PlaceSearchStrings.change
+                          : PlaceSearchStrings.find,
+                    ),
+                  ),
+                  if (hasGooglePlace)
+                    TextButton(
+                      onPressed: enabled ? onUnlinkGooglePlace : null,
+                      child: const Text(PlaceSearchStrings.unlink),
+                    ),
+                ],
+              ),
+            if (errors['google_place_id'] case final error?)
+              Text(
+                error,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             const SizedBox(height: 12),
             TextFormField(
               initialValue: capacity,

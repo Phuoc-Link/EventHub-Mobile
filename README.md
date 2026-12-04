@@ -93,6 +93,13 @@ Khi cần làm mới các mốc giờ của dữ liệu mẫu, chạy `php artis
 
 Ví dụ, nếu API trả `errors["schedules.0.capacity"]`, app hiển thị thông báo đầu tiên của trường đó ngay dưới ô **Sức chứa** của buổi đầu tiên trong form.
 
+## Chọn địa điểm và mở chỉ đường
+
+1. Đặt khóa Google Places ở Laravel theo [hướng dẫn backend](../backend/README.md#google-maps-cho-địa-điểm-từng-buổi) và cập nhật CSDL bằng migration mới.
+2. Trong từng buổi của form tạo hoặc sửa, bấm **Tìm địa điểm**, gõ từ khóa và chọn kết quả. Điền **Địa điểm** với địa chỉ hoặc chỉ dẫn người tham dự cần đọc, chẳng hạn tên cơ sở, phòng và cổng vào. Có thể bỏ liên kết Google của buổi ngay trong form.
+3. Sau khi lưu, chọn ngày trong Chi tiết sự kiện. Buổi có liên kết Google hiển thị **Chỉ đường** để mở Google Maps hoặc trình duyệt. Buổi chỉ đọc vẫn giữ địa điểm và mã đã lưu.
+4. Nếu chưa bật Google Places hoặc tìm kiếm gặp lỗi, nhập địa điểm và lưu theo cách thông thường.
+
 ## Thử sửa, hủy, xóa và xem người đăng ký
 
 1. Đăng nhập bằng `owner@eventhub.test`, mở **Chuỗi Chia sẻ Hai ngày** trong **Quản lý sự kiện** và bấm **Sửa sự kiện**. Buổi đã qua hiển thị **Chỉ đọc**. Thử sửa mô tả, ảnh bìa hoặc địa điểm của buổi còn sửa được.
@@ -166,6 +173,7 @@ Số hiệu theo [bảng đối chiếu backend](../backend/README.md#đối-chi
 | 6 | Chỉ cập nhật hồ sơ và ảnh trên thanh EventHub sau khi API trả hồ sơ đã lưu. | Ảnh xem trước và dữ liệu đã lưu có thể khác nhau khi yêu cầu thất bại. |
 | 6 | Gửi `address` là chuỗi rỗng trong multipart khi đổi ảnh và xóa địa chỉ cùng lúc. | Middleware Laravel chuyển chuỗi rỗng thành `null`, nên app lưu được cả hai thay đổi trong một yêu cầu. |
 | 6 | Chế độ ngoài debug yêu cầu `API_BASE_URL` dùng HTTPS. | Bản demo HTTP qua LAN dùng cấu hình debug của Android. |
+| Google Maps | Tìm gợi ý qua Laravel, chờ 400 ms sau khi gõ và mở chỉ đường bằng liên kết Maps trên Android. | Giữ khóa Google trên máy chủ và giảm số lượt truy vấn trong lúc gõ. |
 
 ## Sai lệch API
 

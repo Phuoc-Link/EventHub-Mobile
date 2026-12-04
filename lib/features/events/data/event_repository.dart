@@ -12,6 +12,7 @@ import 'models/create_event_input.dart';
 import 'models/event_detail.dart';
 import 'models/event_summary.dart';
 import 'models/my_event_summary.dart';
+import 'models/place_suggestion.dart';
 import 'models/update_event_input.dart';
 
 final eventRepositoryProvider = Provider<EventRepository>((ref) {
@@ -57,6 +58,29 @@ class EventRepository {
 
   Future<EventDetail> detail(int id) =>
       _request(() => _dio.get<Object?>(ApiEndpoints.event(id)), _decodeDetail);
+
+  Future<List<PlaceSuggestion>> autocompletePlaces(
+    String query, {
+    CancelToken? cancelToken,
+  }) => _request(
+    () => _dio.post<Object?>(
+      ApiEndpoints.placesAutocomplete,
+      data: {'query': query},
+      cancelToken: cancelToken,
+    ),
+    (json) {
+      if (json case {'data': final List<Object?> data}) {
+        return [
+          for (final value in data)
+            if (value is Map<String, dynamic>)
+              PlaceSuggestion.fromJson(value)
+            else
+              throw const FormatException('Invalid place suggestion.'),
+        ];
+      }
+      throw const FormatException('Missing place suggestions.');
+    },
+  );
 
   Future<EventDetail> create(CreateEventInput input) => _request(
     () => _dio.post<Object?>(

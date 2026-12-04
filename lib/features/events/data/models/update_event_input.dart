@@ -22,10 +22,19 @@ final class UpdateEventInput {
 }
 
 final class UpdateScheduleInput {
-  const UpdateScheduleInput({this.id, required this.values});
+  const UpdateScheduleInput({
+    this.id,
+    required this.values,
+    this.clearGooglePlace = false,
+  });
 
   final int? id;
   final CreateScheduleInput values;
+  final bool clearGooglePlace;
 
-  Map<String, Object> toJson() => {'id': ?id, ...values.toJson()};
+  Map<String, Object?> toJson() => {
+    'id': ?id,
+    ...values.toJson(),
+    if (clearGooglePlace) 'google_place_id': null,
+  };
 }

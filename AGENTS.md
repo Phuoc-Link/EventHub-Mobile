@@ -6,7 +6,7 @@
 - Hợp đồng API: ưu tiên `../backend/README.md` và `prompt-backend.md` (mục 3, 6, 8) nếu có trên máy; không có thì dùng repo `Phuoc-Link/EventHub-Backend`. Không mở được thì báo người dùng đính kèm file, không đoán. Quy tắc nghiệp vụ ở mục 3 là chuẩn.
 - Phạm vi: chỉ UC01–UC17 (số hiệu theo `PHAM-VI.md`). Không thêm QR, thông báo đẩy, điểm rèn luyện, đồng bộ lịch.
 - Đây là ứng dụng quản lý và đăng ký sự kiện nói chung: giao diện không nhắc "sinh viên" hay tên trường.
-- **Không sửa mã backend.** Nếu API khác tài liệu hoặc thiếu trường, ghi vào mục "Sai lệch API" của báo cáo và hỏi người dùng. Không tự đoán, không dựng dữ liệu giả để che lỗi.
+- Nếu API khác tài liệu hoặc thiếu trường, ghi vào mục "Sai lệch API" và hỏi người dùng. Khi người dùng duyệt thay đổi liên quan đến cả hai phần, đọc thêm `backend/AGENTS.md` và cập nhật hợp đồng ở cả hai dự án.
 
 ## 2. Quy trình
 1. Mỗi giai đoạn: nêu kế hoạch ngắn → làm → chạy kiểm tra → báo cáo → **dừng chờ người dùng đồng ý** rồi mới sang giai đoạn kế tiếp.
@@ -21,6 +21,7 @@
 - Không hard-code địa chỉ máy chủ, token, mật khẩu. Token lưu bằng `flutter_secure_storage`.
 - Không dùng `print`; dùng `debugPrint` có điều kiện hoặc logger nhỏ, không log token và mật khẩu.
 - Mọi thao tác ghi: khóa nút khi đang gửi, không gửi hai lần.
+- Tìm địa điểm qua API EventHub. Form giữ phần địa chỉ do chủ nhập và mã địa điểm tùy chọn. Hiển thị nguồn Google Maps cạnh gợi ý và bảo toàn ô nhập tay khi gợi ý lỗi.
 
 ## 4. Báo cáo cuối mỗi giai đoạn
 Dùng đúng nhãn, chỉ ghi nhãn nào đã thật sự làm:

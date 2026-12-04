@@ -14,6 +14,7 @@ const _schedules = [
     startTime: '09:30:00',
     endTime: '11:15:00',
     location: 'Hội trường A',
+    googlePlaceId: 'place-a',
     capacity: 20,
   ),
   CreateScheduleInput(
@@ -31,6 +32,7 @@ const _schedulePayload = [
     'start_time': '09:30:00',
     'end_time': '11:15:00',
     'location': 'Hội trường A',
+    'google_place_id': 'place-a',
     'capacity': 20,
   },
   {
@@ -45,6 +47,7 @@ const _schedulePayload = [
 const _updateSchedules = [
   UpdateScheduleInput(
     id: 21,
+    clearGooglePlace: true,
     values: CreateScheduleInput(
       date: '20-12-2026',
       startTime: '09:30:45',
@@ -70,6 +73,7 @@ final _updateSchedulePayload = [
     'id': 21,
     'start_time': '09:30:45',
     'end_time': '11:15:18',
+    'google_place_id': null,
   },
   _schedulePayload.last,
 ];

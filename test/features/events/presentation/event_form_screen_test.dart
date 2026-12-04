@@ -11,6 +11,7 @@ import 'package:mobile/core/constants/app_enums.dart';
 import 'package:mobile/core/constants/app_strings.dart';
 import 'package:mobile/core/constants/event_form_field_strings.dart';
 import 'package:mobile/core/constants/event_form_strings.dart';
+import 'package:mobile/core/constants/place_search_strings.dart';
 import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/core/pagination/page_result.dart';
 import 'package:mobile/features/auth/data/models/user_model.dart';
@@ -21,12 +22,14 @@ import 'package:mobile/features/events/data/models/creator_model.dart';
 import 'package:mobile/features/events/data/models/event_detail.dart';
 import 'package:mobile/features/events/data/models/event_summary.dart';
 import 'package:mobile/features/events/data/models/my_event_summary.dart';
+import 'package:mobile/features/events/data/models/place_suggestion.dart';
 import 'package:mobile/features/events/data/models/schedule_model.dart';
 import 'package:mobile/features/events/data/models/update_event_input.dart';
 import 'package:mobile/features/events/presentation/providers/explore_provider.dart';
 import 'package:mobile/features/events/presentation/providers/my_events_provider.dart';
 import 'package:mobile/features/events/presentation/screens/event_form_screen.dart';
 import 'package:mobile/features/events/presentation/screens/my_events_screen.dart';
+import 'package:mobile/features/events/presentation/widgets/place_search_sheet.dart';
 import 'package:mobile/features/events/presentation/widgets/schedule_form_tile.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -49,6 +52,7 @@ const _lockedSchedule = ScheduleModel(
   startTime: '09:15:14',
   endTime: '09:15:45',
   location: 'Phòng đã tổ chức',
+  googlePlaceId: 'place-held',
   capacity: 30,
   registeredCount: 1,
   remainingSlots: 29,
@@ -63,6 +67,7 @@ const _futureSchedule = ScheduleModel(
   startTime: '10:00:57',
   endTime: '11:00:21',
   location: 'Phòng sắp tổ chức',
+  googlePlaceId: 'place-future',
   capacity: 30,
   registeredCount: 30,
   remainingSlots: 0,
@@ -144,7 +149,7 @@ void main() {
     verify(() => events.create(any())).called(1);
   });
 
-  testWidgets('creates two days with a cover and refreshes both lists', (
+  testWidgets('creates two days with a cover and a Google link for one day', (
     tester,
   ) async {
     final events = _Events();
@@ -167,6 +172,20 @@ void main() {
         .toList();
     final cover = base64Decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+    );
+    when(
+      () => events.autocompletePlaces(
+        'nhà văn hóa',
+        cancelToken: any(named: 'cancelToken'),
+      ),
+    ).thenAnswer(
+      (_) async => const [
+        PlaceSuggestion(
+          placeId: 'place-picked',
+          mainText: 'Nhà văn hóa',
+          secondaryText: 'Cần Thơ',
+        ),
+      ],
     );
     var created = false;
     when(() => events.create(any())).thenAnswer((_) async {
@@ -236,6 +255,23 @@ void main() {
     await tester.tap(find.text(EventFormFieldStrings.chooseCover));
     await tester.pumpAndSettle();
     await _fillForm(tester, twoDays: true);
+    final search = find.text(PlaceSearchStrings.find).first;
+    await tester.ensureVisible(search);
+    await tester.tap(search);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(PlaceSearchSheet),
+        matching: find.byType(TextField),
+      ),
+      'nhà văn hóa',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text(PlaceSearchStrings.attribution), findsOneWidget);
+    await tester.tap(find.text('Nhà văn hóa'));
+    await tester.pumpAndSettle();
+    expect(find.text(PlaceSearchStrings.linked), findsOneWidget);
     await _submit(tester);
     await tester.pumpAndSettle();
 
@@ -253,6 +289,14 @@ void main() {
       everyElement('09:00:00'),
     );
     expect(input.schedules.map((item) => item.capacity), everyElement(30));
+    expect(
+      input.schedules.map((item) => item.location),
+      everyElement('Phòng A'),
+    );
+    expect(input.schedules.map((item) => item.googlePlaceId), [
+      'place-picked',
+      null,
+    ]);
     expect(find.byType(MyEventsScreen), findsOneWidget);
     expect(find.text(_title), findsOneWidget);
     expect(container.read(exploreProvider).items.single.title, _title);
@@ -320,6 +364,7 @@ void main() {
       final lockedTile = tester.widget<ScheduleFormTile>(tiles.first);
       expect(lockedTile.enabled, isFalse);
       expect(lockedTile.onRemove, isNull);
+      expect(lockedTile.onFindGooglePlace, isNull);
       expect(tester.widget<ScheduleFormTile>(tiles.last).enabled, isTrue);
       final capacity = find.descendant(
         of: tiles.last,
@@ -348,14 +393,42 @@ void main() {
         'start_time': _lockedSchedule.startTime,
         'end_time': _lockedSchedule.endTime,
         'location': _lockedSchedule.location,
+        'google_place_id': 'place-held',
         'capacity': _lockedSchedule.capacity,
       });
       expect(schedules.last.values.startTime, _futureSchedule.startTime);
       expect(schedules.last.values.endTime, _futureSchedule.endTime);
       expect(schedules.last.values.capacity, 40);
+      expect(schedules.last.values.googlePlaceId, 'place-future');
       expect(find.text(_detailDestination), findsOneWidget);
     },
   );
+
+  testWidgets('changing the location text clears its old Google place ID', (
+    tester,
+  ) async {
+    final events = _Events();
+    when(() => events.detail(1)).thenAnswer((_) async => _eventForEdit());
+    when(() => events.update(1, any()))
+        .thenAnswer((_) async => _eventForEdit(version: 8));
+    await _openForm(tester, events, eventId: 1);
+    final location = find
+        .widgetWithText(TextFormField, EventFormFieldStrings.location)
+        .last;
+    await tester.ensureVisible(location);
+    await tester.enterText(location, 'Hội trường mới');
+    await tester.pumpAndSettle();
+
+    await _submit(tester, editing: true);
+    await tester.pumpAndSettle();
+
+    final input =
+        verify(() => events.update(1, captureAny())).captured.single
+            as UpdateEventInput;
+    final schedule = input.schedules!.last.toJson();
+    expect(schedule['location'], 'Hội trường mới');
+    expect(schedule, containsPair('google_place_id', null));
+  });
 
   testWidgets('shows version conflict and reloads only after confirmation', (
     tester,
